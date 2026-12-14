@@ -1,0 +1,3 @@
+ALTER TABLE training_sessions
+ADD COLUMN effort SMALLINT
+CHECK (effort BETWEEN 1 AND 10);

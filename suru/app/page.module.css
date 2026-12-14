@@ -1,0 +1,44 @@
+.page { width: min(100% - 40px, 580px); margin: 0 auto; padding-bottom: 32px; }
+.header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 27px 0 22px; border-bottom: 1px solid #e1e6da; }
+.brand { font-size: 33px; font-weight: 750; letter-spacing: -2px; color: #294a35; line-height: 1; }
+.brand span { color: #9bb776; font-size: 8px; letter-spacing: 0; margin-left: 4px; }
+.header > span { font-size: 11px; color: #909783; }
+.intro { padding: 36px 0 26px; }
+.intro p { font-size: 9px; color: #83946e; letter-spacing: 1.7px; font-weight: 600; margin: 0 0 12px; }
+.intro h1 { font-size: 34px; line-height: 1.2; font-weight: 550; letter-spacing: -1.3px; margin: 0 0 12px; color: #294332; }
+.intro > span { font-size: 13px; color: #89917d; }
+.form { display: flex; flex-direction: column; gap: 22px; padding: 28px; border: 1px solid #e2e7da; border-radius: 12px; background: #fffefa; }
+.form label { display: flex; flex-direction: column; gap: 9px; font-size: 12px; font-weight: 500; color: #68765b; min-width: 0; }
+.form input { width: 100%; min-width: 0; border: 1px solid #dce3d1; border-radius: 7px; background: #fbfcf7; color: #344c2e; font-size: 15px; padding: 12px 13px; font-weight: 400; outline-offset: 3px; }
+.form input::placeholder { color: #b1b8a4; }
+.form input:focus { border-color: #93ad72; outline: 2px solid #d7e5c5; }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.saveButton { width: 100%; display: flex; justify-content: space-between; align-items: center; border: 0; border-radius: 7px; background: #2c4b35; color: #f4f7e9; font-size: 13px; font-weight: 500; padding: 14px 16px; margin-top: 2px; }
+.saveButton:hover { background: #3b5c40; }
+.saveButton span { font-size: 18px; line-height: 1; color: #d9e9ba; }
+.message { min-height: 20px; margin: 12px 0; font-size: 12px; color: #667d51; line-height: 1.6; }
+.history { margin-top: 18px; }
+.listHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 17px; }
+.listHeading h2 { margin: 0; font-size: 17px; font-weight: 550; letter-spacing: -.4px; color: #354b30; }
+.empty { padding: 23px; border: 1px dashed #d9e2cc; border-radius: 9px; color: #98a087; line-height: 1.8; text-align: center; font-size: 12px; margin: 0; }
+.runList { list-style: none; padding: 0; margin: 0; border: 1px solid #e2e7da; border-radius: 9px; overflow: hidden; background: #fffefa; }
+.runList li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 21px; border-bottom: 1px solid #eaf0e1; }
+.runList li:last-child { border-bottom: 0; }
+.runList time { font-size: 12px; color: #889978; font-variant-numeric: tabular-nums; }
+.runList li > div { display: flex; align-items: baseline; gap: 20px; font-variant-numeric: tabular-nums; }
+.runList strong { font-size: 15px; color: #3e5831; font-weight: 550; }
+.runList strong span { font-size: 10px; color: #9baa8b; font-weight: 400; }
+.runList li > div > span { font-size: 12px; color: #929f81; }
+.footer { margin-top: 30px; padding-top: 18px; border-top: 1px solid #e1e6da; font-size: 10px; color: #a0a78f; text-align: center; }
+@media (max-width: 480px) {
+  .page { width: calc(100% - 36px); }
+  .header { padding-top: 23px; }
+  .intro { padding-top: 29px; }
+  .intro h1 { font-size: 31px; }
+  .form { padding: 22px; gap: 20px; }
+  .fields { grid-template-columns: 1fr; gap: 20px; }
+  .form input { font-size: 16px; }
+  .runList li { padding: 16px; }
+  .runList li > div { gap: 12px; }
+  .runList time { font-size: 11px; }
+}
