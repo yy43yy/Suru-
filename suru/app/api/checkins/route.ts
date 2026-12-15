@@ -1,6 +1,73 @@
 import { neon } from "@neondatabase/serverless";
 import { connection } from "next/server";
 
+type CheckinInput = {
+  date: string;
+  sleepMinutes: number | null;
+  energy: string;
+  fatigue: string;
+  soreness: string;
+};
+
+type CheckinValidation =
+  | { data: CheckinInput; error?: never }
+  | { error: string; data?: never };
+
+// POST and PATCH accept the same fields and use the same validation rules.
+function validateCheckin(body: unknown): CheckinValidation {
+  if (body === null || typeof body !== "object" || Array.isArray(body)) {
+    return { error: "Request body must contain a valid JSON object." };
+  }
+
+  const { date, energy, fatigue, soreness, sleepHours = null } =
+    body as Record<string, unknown>;
+
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return { error: "Provide a valid date in YYYY-MM-DD format." };
+  }
+
+  const parsedDate = new Date(`${date}T00:00:00Z`);
+
+  if (
+    Number.isNaN(parsedDate.getTime()) ||
+    parsedDate.toISOString().slice(0, 10) !== date ||
+    parsedDate.getUTCFullYear() < 1
+  ) {
+    return { error: "Provide a valid date in YYYY-MM-DD format." };
+  }
+
+  if (
+    sleepHours !== null &&
+    (typeof sleepHours !== "number" ||
+      !Number.isFinite(sleepHours) ||
+      sleepHours < 0 ||
+      sleepHours > 24)
+  ) {
+    return { error: "Sleep hours must be between 0 and 24." };
+  }
+
+  if (
+    typeof energy !== "string" ||
+    !["low", "normal", "high"].includes(energy) ||
+    typeof fatigue !== "string" ||
+    !["low", "moderate", "high"].includes(fatigue) ||
+    typeof soreness !== "string" ||
+    !["none", "mild", "significant", "pain"].includes(soreness)
+  ) {
+    return { error: "Invalid energy, fatigue, or soreness value." };
+  }
+
+  return {
+    data: {
+      date,
+      sleepMinutes: sleepHours === null ? null : Math.round(sleepHours * 60),
+      energy,
+      fatigue,
+      soreness,
+    },
+  };
+}
+
 export async function GET(request: Request) {
 
     await connection();
@@ -89,53 +156,16 @@ export async function POST(request: Request) {
           );
     }
     
-    if(body===null || typeof body !== "object" || Array.isArray(body)){
+    const validation = validateCheckin(body);
+
+    if (validation.data === undefined) {
         return Response.json(
-            { error: "Request body must contain a valid JSON object." },
+            { error: validation.error },
             { status: 400 }
-          );
+        );
     }
 
-    const {date,energy,fatigue,soreness} = body;
-    const sleepHours = body.sleepHours??null;
-
-    const parsedDate = new Date(`${date}T00:00:00Z`);
-
-    if (
-        typeof date !== "string" ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-        Number.isNaN(parsedDate.getTime()) ||
-        parsedDate.toISOString().slice(0, 10) !== date ||
-        parsedDate.getUTCFullYear() < 1
-      ) {
-        return Response.json(
-          { error: "Provide a valid date in YYYY-MM-DD format." },
-          { status: 400 }
-        );
-      }
-
-      if (
-        sleepHours !== null &&
-        (typeof sleepHours !== "number" ||
-          !Number.isFinite(sleepHours) ||
-          sleepHours < 0 ||
-          sleepHours > 24)
-      ) {
-        return Response.json(
-          { error: "Sleep hours must be between 0 and 24." },
-          { status: 400 }
-        );
-      }
-      if (
-        !["low", "normal", "high"].includes(energy) ||
-        !["low", "moderate", "high"].includes(fatigue) ||
-        !["none", "mild", "significant", "pain"].includes(soreness)
-      ) {
-        return Response.json(
-          { error: "Invalid energy, fatigue, or soreness value." },
-          { status: 400 }
-        );
-      }
+    const { date, sleepMinutes, energy, fatigue, soreness } = validation.data;
 
       const databaseUrl = process.env.DATABASE_URL;
 
@@ -147,7 +177,7 @@ export async function POST(request: Request) {
       }
 
 
-      const sleepMinutes = sleepHours === null ? null : Math.round(sleepHours * 60);
+
 
       try{
         const sql = neon(databaseUrl);
@@ -226,53 +256,16 @@ export async function PATCH(request: Request) {
           );
     }
     
-    if(body===null || typeof body !== "object" || Array.isArray(body)){
+    const validation = validateCheckin(body);
+
+    if (validation.data === undefined) {
         return Response.json(
-            { error: "Request body must contain a valid JSON object." },
+            { error: validation.error },
             { status: 400 }
-          );
+        );
     }
 
-    const {date,energy,fatigue,soreness} = body;
-    const sleepHours = body.sleepHours??null;
-
-    const parsedDate = new Date(`${date}T00:00:00Z`);
-
-    if (
-        typeof date !== "string" ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-        Number.isNaN(parsedDate.getTime()) ||
-        parsedDate.toISOString().slice(0, 10) !== date ||
-        parsedDate.getUTCFullYear() < 1
-      ) {
-        return Response.json(
-          { error: "Provide a valid date in YYYY-MM-DD format." },
-          { status: 400 }
-        );
-      }
-
-      if (
-        sleepHours !== null &&
-        (typeof sleepHours !== "number" ||
-          !Number.isFinite(sleepHours) ||
-          sleepHours < 0 ||
-          sleepHours > 24)
-      ) {
-        return Response.json(
-          { error: "Sleep hours must be between 0 and 24." },
-          { status: 400 }
-        );
-      }
-      if (
-        !["low", "normal", "high"].includes(energy) ||
-        !["low", "moderate", "high"].includes(fatigue) ||
-        !["none", "mild", "significant", "pain"].includes(soreness)
-      ) {
-        return Response.json(
-          { error: "Invalid energy, fatigue, or soreness value." },
-          { status: 400 }
-        );
-      }
+    const { date, sleepMinutes, energy, fatigue, soreness } = validation.data;
 
       const databaseUrl = process.env.DATABASE_URL;
 
@@ -284,7 +277,7 @@ export async function PATCH(request: Request) {
       }
 
 
-      const sleepMinutes = sleepHours === null ? null : Math.round(sleepHours * 60);
+
 
       try{
         const sql = neon(databaseUrl);
