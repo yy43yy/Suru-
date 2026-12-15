@@ -187,6 +187,23 @@ npm run lint
 npm run build
 ```
 
+## API validation tests
+
+Keep `npm run dev` running at `http://localhost:3000`, then run this in a second
+terminal from the `suru` folder:
+
+```powershell
+npm run test:api
+```
+
+This runs the training and daily check-in validation tests. Check-in coverage
+includes malformed JSON, invalid body types, missing or impossible dates,
+out-of-range sleep, and invalid or missing condition values for POST and PATCH,
+plus missing and invalid dates for GET. Tests assert both HTTP 400 and the JSON
+error response. All requests are rejected before database access; no records are
+created or changed. Successful saves, updates, duplicate-date conflicts, and
+missing-record responses still require separate database integration coverage.
+
 ## Known follow-ups
 
 - The frontend still contains an unused localStorage-reading helper and old

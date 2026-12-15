@@ -21,10 +21,18 @@ export default function CheckinPage() {
     const [isLoading, setIsLoading] = useState(false);
     const [loadError, setLoadError] = useState("");
 
+    const [sleepHours, setSleepHours] = useState("");
+    const [energy, setEnergy] = useState("");
+    const [fatigue, setFatigue] = useState("");
+    const [soreness, setSoreness] = useState("");
+    
+
     async function saveCheckin(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
-        if(isSaving) return;
+        if (isSaving || isLoading || !date || loadError) return;
+
+        const isUpdating = existingCheckin !== null;
 
         const formData = new FormData(event.currentTarget);
         const sleepValues = String(formData.get("sleepHours") ?? "").trim();
@@ -34,7 +42,7 @@ export default function CheckinPage() {
 
         try{
             const response = await fetch("/api/checkins", {
-                method: "POST",
+                method: isUpdating ? "PATCH" : "POST",
                 headers: {
                     "Content-Type": "application/json",
                 },
@@ -53,7 +61,9 @@ export default function CheckinPage() {
             throw new Error(data.error ?? "Unable to save the check-in.");
           }
           setExistingCheckin(data.checkin);
-          setMessage("Check-in saved.");
+          setMessage(
+  isUpdating ? "Check-in updated." : "Check-in saved."
+);
         }catch(error) {
             setMessage(
                 error instanceof Error
@@ -85,9 +95,17 @@ export default function CheckinPage() {
                     throw new Error(data.error ?? "Unable to load the daily check-in.");
                 }
 
-                if(actice){
-                    setExistingCheckin(data.checkin);
-                }
+                if (actice) {
+                    const checkin: Checkin | null = data.checkin;
+                  
+                    setExistingCheckin(checkin);
+                    setSleepHours(
+                      checkin?.sleepHours == null ? "" : String(checkin.sleepHours)
+                    );
+                    setEnergy(checkin?.energy ?? "");
+                    setFatigue(checkin?.fatigue ?? "");
+                    setSoreness(checkin?.soreness ?? "");
+                  }
             }catch(error){
                 if(actice){
                     setLoadError(
@@ -124,7 +142,14 @@ export default function CheckinPage() {
   name="date"
   type="date"
   value={date}
-  onChange={(event) => setDate(event.target.value)}
+  onChange={(event) => {
+    setDate(event.target.value);
+    setExistingCheckin(null);
+    setMessage("");
+    setLoadError("");
+    setIsLoading(true);
+  }}
+  disabled={isSaving}
   required
 />
             </p>
@@ -138,12 +163,15 @@ export default function CheckinPage() {
                     min="0"
                     max="24"
                     step="0.1"
+                    value={sleepHours}
+                    onChange={(event) => setSleepHours(event.target.value)}
                 />
             </p>
 
             <p>
                 <label htmlFor="energy">Energy</label>
-                <select id="energy" name="energy" defaultValue="" required>
+                <select id="energy" name="energy" value={energy}
+                    onChange={(event) => setEnergy(event.target.value)} required>
                     <option value="" disabled>Choose your energy level</option>
                     <option value="low">Low</option>
                     <option value="normal">Normal</option>
@@ -153,7 +181,8 @@ export default function CheckinPage() {
 
             <p>
                 <label htmlFor="fatigue">Fatigue</label>
-                <select id="fatigue" name="fatigue" defaultValue="" required>
+                <select id="fatigue" name="fatigue" value={fatigue}
+                    onChange={(event) => setFatigue(event.target.value)} required>
                     <option value="" disabled>Choose your fatigue level</option>
                     <option value="low">Low</option>
                     <option value="moderate">Moderate</option>
@@ -163,7 +192,8 @@ export default function CheckinPage() {
 
             <p>
                 <label htmlFor="soreness">Soreness</label>
-                <select id="soreness" name="soreness" defaultValue="" required>
+                <select id="soreness" name="soreness" value={soreness}
+                    onChange={(event) => setSoreness(event.target.value)} required>
                     <option value="" disabled>Choose your soreness level</option>
                     <option value="none">None</option>
                     <option value="mild">Mild</option>
@@ -172,8 +202,17 @@ export default function CheckinPage() {
                 </select>
             </p>
 
-            <button type="submit" disabled={isSaving}>
-                {isSaving ? "Saving..." : "Save check-in"}
+            <button
+            type="submit"
+            disabled={isSaving || isLoading || !date || Boolean(loadError)}
+            >
+                {isSaving
+                    ? "Saving..."
+                    : isLoading
+                    ? "Loading..."
+                    : existingCheckin
+                        ? "Update check-in"
+                        : "Save check-in"}
             </button>
             <p role="status">{message}</p>
         </form>
