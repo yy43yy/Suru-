@@ -111,8 +111,8 @@ Request body:
 
 Validation checks calendar-date format, minimum distance of 0.01 km, minimum
 duration of 1 minute, numeric finiteness and integer-storage limits, and optional
-whole-number effort from 1 through 10. See known follow-ups below for incomplete
-HTTP error handling; not every invalid-input path currently returns HTTP 400.
+whole-number effort from 1 through 10. Malformed or empty JSON bodies and
+input-validation failures return HTTP 400 with a JSON error response.
 
 ### GET /api/trainings/weekly?weekStart=YYYY-MM-DD
 
@@ -189,11 +189,6 @@ npm run build
 
 ## Known follow-ups
 
-- In POST, invalid-object and invalid-date branches currently put `status: 400`
-  inside the response body instead of the HTTP response options, so those paths
-  return HTTP 200. Align these with the other validation errors.
-- POST calls `request.json()` outside a parsing try/catch. Malformed JSON needs
-  a controlled HTTP 400 response.
 - The frontend still contains an unused localStorage-reading helper and old
   lint-suppression comments. Active loading and saving use the database API.
 - Run-list pagination, edit/delete APIs, request/response schema tests, and
