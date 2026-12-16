@@ -10,6 +10,13 @@ type Checkin = {
     fatigue: string;
     soreness: string;
   };
+  
+  type RecentTraining = {
+    startDate: string;
+    endDate: string;
+    runCount: number;
+    totalDistanceKm: number;
+  };
 
 export default function CheckinPage() {
 
@@ -26,6 +33,9 @@ export default function CheckinPage() {
     const [fatigue, setFatigue] = useState("");
     const [soreness, setSoreness] = useState("");
     
+
+    const [recentTraining, setRecentTraining] =
+        useState<RecentTraining | null>(null);
 
     async function saveCheckin(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -88,7 +98,7 @@ export default function CheckinPage() {
             setExistingCheckin(null);
 
             try{
-                const response = await fetch(`/api/checkins?date=${date}`);
+                const response = await fetch(`/api/daily-summary?date=${encodeURIComponent(date)}`);
                 const data = await response.json();
 
                 if(!response.ok){
@@ -96,7 +106,11 @@ export default function CheckinPage() {
                 }
 
                 if (actice) {
-                    const checkin: Checkin | null = data.checkin;
+                    const checkin: Checkin | null = data.checkin
+                        ? { ...data.checkin, date: data.date }
+                        : null;
+
+                    setRecentTraining(data.recentTraining);
                   
                     setExistingCheckin(checkin);
                     setSleepHours(
@@ -148,6 +162,7 @@ export default function CheckinPage() {
     setMessage("");
     setLoadError("");
     setIsLoading(true);
+    setRecentTraining(null);
   }}
   disabled={isSaving}
   required
@@ -216,6 +231,24 @@ export default function CheckinPage() {
             </button>
             <p role="status">{message}</p>
         </form>
+
+        {date && !isLoading && !loadError && recentTraining && (
+            <section>
+                <h2>Previous 7 days</h2>
+
+                <p>
+                {recentTraining.startDate} to {recentTraining.endDate}
+                </p>
+
+                <dl>
+                <dt>Runs logged</dt>
+                <dd>{recentTraining.runCount}</dd>
+
+                <dt>Total distance</dt>
+                <dd>{recentTraining.totalDistanceKm.toFixed(2)} km</dd>
+                </dl>
+            </section>
+)}
 
         {date && (
             <section>
