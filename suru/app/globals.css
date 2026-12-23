@@ -2,6 +2,23 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: #f6f8f1; color: #294332; font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif; -webkit-font-smoothing: antialiased; }
 a { color: inherit; text-decoration: none; }
-button, input { font: inherit; }
+button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
 :focus-visible { outline: 2px solid #819d5e; outline-offset: 4px; }
+
+.site-header { background: #fffefa; border-bottom: 1px solid #e0e6d9; }
+.site-header-inner { width: min(100% - 48px, 1000px); min-height: 84px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.site-brand { display: inline-flex; align-items: center; gap: 8px; color: #294a35; font-size: 32px; font-weight: 750; letter-spacing: -1.8px; line-height: 1; }
+.site-brand > svg { width: 32px; height: 32px; margin-right: 1px; stroke: #5c7a49; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.site-brand > span { color: #8ca56e; margin-left: -7px; }
+.site-nav { display: flex; align-items: center; gap: 6px; }
+.site-nav a { padding: 10px 16px; border-radius: 8px; font-size: 13px; font-weight: 500; color: #67765e; white-space: nowrap; transition: background 150ms ease, color 150ms ease; }
+.site-nav a:hover { background: #f0f3e9; color: #294a35; }
+.site-nav a[aria-current="page"] { background: #e9efdf; color: #294a35; }
+@media (max-width: 540px) {
+  .site-header-inner { width: calc(100% - 36px); flex-direction: column; align-items: flex-start; gap: 16px; padding: 20px 0 14px; }
+  .site-brand { font-size: 29px; }
+  .site-nav { width: 100%; gap: 4px; }
+  .site-nav a { flex: 1; text-align: center; padding: 10px 8px; font-size: 12px; }
+}

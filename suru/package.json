@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:api": "node --test tests/trainings-api.test.mjs tests/checkins-api.test.mjs"
+    "test:form": "node --test tests/workout-form.test.mjs",
+    "test:api": "node --test tests/trainings-api.test.mjs tests/checkins-api.test.mjs tests/workouts-api.test.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",

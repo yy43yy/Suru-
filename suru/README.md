@@ -196,13 +196,30 @@ terminal from the `suru` folder:
 npm run test:api
 ```
 
-This runs the training and daily check-in validation tests. Check-in coverage
+This runs the training, daily check-in, and workout validation tests. Workout
+coverage includes invalid JSON and body types, workout names and types, missing
+or empty steps, the exclusive time-or-distance rule, numeric bounds for every
+step field, validation of later steps, and invalid workout IDs. Check-in coverage
 includes malformed JSON, invalid body types, missing or impossible dates,
 out-of-range sleep, and invalid or missing condition values for POST and PATCH,
 plus missing and invalid dates for GET. Tests assert both HTTP 400 and the JSON
 error response. All requests are rejected before database access; no records are
 created or changed. Successful saves, updates, duplicate-date conflicts, and
 missing-record responses still require separate database integration coverage.
+
+## Workout form units
+
+The creation form accepts duration as hours/minutes/seconds, pace as minutes and
+seconds per kilometre, recovery and rest as minutes/seconds, and distance in km
+(up to three decimal places). It converts these to the API's integer seconds
+and metres before saving. Empty optional fields remain null; zero recovery or
+rest means none. Required duration and an explicitly entered pace must be positive.
+
+Run conversion tests without starting the server or connecting to the database:
+
+```powershell
+npm run test:form
+```
 
 ## Known follow-ups
 

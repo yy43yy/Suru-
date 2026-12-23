@@ -1,5 +1,24 @@
 import { neon } from "@neondatabase/serverless";
+import { Catamaran } from "next/font/google";
 import { connection } from "next/server";
+import { randomUUID } from "node:crypto";
+
+// THIS CONTAINS DETAILED WORKOUT
+type WorkoutStepInput = {
+  durationSeconds?: number | null;
+  distanceMeters?: number | null;
+  targetPaceSecondsPerKm?: number | null;
+  repetitions?: number | null;
+  recoverySeconds?: number | null;
+  restAfterSeconds?: number | null;
+};
+
+// THIS IS A FULL WORKOUT LOOKS LIKE
+type WorkoutInput = {
+  name: string;
+  workoutType: string;
+  steps: WorkoutStepInput[];
+};
 
 function validateWorkout(body: unknown): string | null {
     if (
@@ -41,7 +60,57 @@ function validateWorkout(body: unknown): string | null {
     ) {
       return "A workout must contain at least one step.";
     }
-  
+    
+    for (const [index, step] of workout.steps.entries()) {
+      const label = `Step ${index + 1}`;
+    
+      if (
+        step === null ||
+        typeof step !== "object" ||
+        Array.isArray(step)
+      ) {
+        return `${label} must be an object.`;
+      }
+    
+      const {
+        durationSeconds,
+        distanceMeters,
+        targetPaceSecondsPerKm,
+        repetitions,
+        recoverySeconds,
+        restAfterSeconds,
+      } = step;
+    
+      const hasDuration = durationSeconds != null;
+      const hasDistance = distanceMeters != null;
+    
+      if (hasDuration === hasDistance) {
+        return `${label} must have either duration or distance, but not both.`;
+      }
+    
+      const numericFields = [
+        ["durationSeconds", durationSeconds],
+        ["distanceMeters", distanceMeters],
+        ["targetPaceSecondsPerKm", targetPaceSecondsPerKm],
+        ["repetitions", repetitions],
+        ["recoverySeconds", recoverySeconds],
+        ["restAfterSeconds", restAfterSeconds],
+      ] as const;
+    
+      for (const [name, value] of numericFields) {
+        if (
+          value != null &&
+          (
+            typeof value !== "number" ||
+            !Number.isInteger(value) ||
+            value <= 0 ||
+            value > 2147483647
+          )
+        ) {
+          return `${label}: ${name} must be a positive whole number no greater than 2147483647.`;
+        }
+      }
+    }
     return null;
   }
 
@@ -87,6 +156,102 @@ export async function GET() {
   } catch {
     return Response.json(
       { error: "Unable to load workouts." },
+      { status: 500 }
+    );
+  }
+}
+
+
+
+export async function POST(request: Request) {
+
+  let body: unknown;
+
+  try{
+    body = await request.json();
+  }catch{
+    return Response.json(
+      { error: "Request body must contain a valid JSON object." },
+      { status: 400 }
+    );
+  }
+
+  const error = validateWorkout(body);
+
+  if(error!== null){
+    return Response.json(
+      { error },
+      { status: 400 }
+    );
+  }   
+
+  const workout = body as WorkoutInput;
+  const databaseUrl = process.env.DATABASE_URL;
+
+  if(!databaseUrl){
+    return Response.json(
+      { error: "Database is not configured." },
+      { status: 500 }
+    );
+  }
+
+  try{
+    const sql = neon(databaseUrl);
+    const workoutId = randomUUID();
+
+    const [workoutRows] = await sql.transaction([
+      sql`
+      INSERT INTO workouts (id, name, workout_type)
+      VALUES(
+      ${workoutId},
+      ${workout.name.trim()},
+      ${workout.workoutType}
+      )
+      RETURNING id, name, workout_type, created_at
+      `,
+
+      ...workout.steps.map((step,index)=>sql`
+        INSERT INTO workout_steps (
+          workout_id,
+          position,
+          duration_seconds,
+          distance_meters,
+          target_pace_seconds_per_km,
+          repetitions,
+          recovery_seconds,
+          rest_after_seconds
+        ) 
+          VALUES (
+          ${workoutId},
+          ${index + 1},
+          ${step.durationSeconds ?? null},
+          ${step.distanceMeters ?? null},
+          ${step.targetPaceSecondsPerKm ?? null},
+          ${step.repetitions ?? 1},
+          ${step.recoverySeconds ?? null},
+          ${step.restAfterSeconds ?? null}
+        )   
+
+      `)
+    ]);
+
+    const savedWorkout = workoutRows[0];
+
+    return Response.json(
+      {
+        workout:{
+          id: savedWorkout.id,
+          name: savedWorkout.name,
+          workoutType: savedWorkout.workout_type,
+          stepCount: workout.steps.length,
+          createdAt: savedWorkout.created_at
+        }
+      },
+      {status: 201}
+    );
+} catch{
+  return Response.json(
+    { error: "Unable to save workout." },
       { status: 500 }
     );
   }
