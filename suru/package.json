@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test:form": "node --test tests/workout-form.test.mjs",
+    "test:assessment": "node --test tests/workout-assessment.test.mjs",
     "test:api": "node --test tests/trainings-api.test.mjs tests/checkins-api.test.mjs tests/workouts-api.test.mjs"
   },
   "dependencies": {

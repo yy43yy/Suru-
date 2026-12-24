@@ -1,5 +1,9 @@
 import { neon } from "@neondatabase/serverless";
 import { connection } from "next/server";
+import {
+  checkAssessmentRequirements,
+  assessCondition,
+} from "@/app/lib/workout-assessment";
 
 type CheckinInput = {
   date: string;
@@ -7,6 +11,7 @@ type CheckinInput = {
   energy: string;
   fatigue: string;
   soreness: string;
+  workoutId: string | null;
 };
 
 type CheckinValidation =
@@ -19,8 +24,14 @@ function validateCheckin(body: unknown): CheckinValidation {
     return { error: "Request body must contain a valid JSON object." };
   }
 
-  const { date, energy, fatigue, soreness, sleepHours = null } =
-    body as Record<string, unknown>;
+  const {
+    date,
+    energy,
+    fatigue,
+    soreness,
+    sleepHours = null,
+    workoutId = null,
+  } = body as Record<string, unknown>;
 
   if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     return { error: "Provide a valid date in YYYY-MM-DD format." };
@@ -57,6 +68,18 @@ function validateCheckin(body: unknown): CheckinValidation {
     return { error: "Invalid energy, fatigue, or soreness value." };
   }
 
+  if (
+    workoutId !== null &&
+    (
+      typeof workoutId !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(workoutId)
+    )
+  ) {
+    return {
+      error: "Workout ID must be a valid UUID or null.",
+    };
+  }
+
   return {
     data: {
       date,
@@ -64,6 +87,7 @@ function validateCheckin(body: unknown): CheckinValidation {
       energy,
       fatigue,
       soreness,
+      workoutId,
     },
   };
 }
@@ -109,6 +133,7 @@ export async function GET(request: Request) {
                 energy,
                 fatigue,
                 soreness,
+                workout_id,
                 created_at
             FROM daily_checkins
             WHERE checkin_date = ${date}::date
@@ -129,6 +154,7 @@ export async function GET(request: Request) {
                   energy: row.energy,
                   fatigue: row.fatigue,
                   soreness: row.soreness,
+                  workoutId: row.workout_id,
                   createdAt: row.created_at,
                 }
               : null,
@@ -165,7 +191,7 @@ export async function POST(request: Request) {
         );
     }
 
-    const { date, sleepMinutes, energy, fatigue, soreness } = validation.data;
+    const { date, sleepMinutes, energy, fatigue, soreness, workoutId } = validation.data;
 
       const databaseUrl = process.env.DATABASE_URL;
 
@@ -188,14 +214,16 @@ export async function POST(request: Request) {
             sleep_minutes,
             energy,
             fatigue,
-            soreness
+            soreness,
+            workout_id
         )
         VALUES (
             ${date}::date,
             ${sleepMinutes},
             ${energy},
             ${fatigue},
-            ${soreness}
+            ${soreness},
+            ${workoutId}::uuid
         )
         ON CONFLICT (checkin_date) DO NOTHING
         RETURNING 
@@ -205,6 +233,7 @@ export async function POST(request: Request) {
         energy,
         fatigue,
         soreness,
+        workout_id,
         created_at;
         `;
     
@@ -217,6 +246,14 @@ export async function POST(request: Request) {
           );
         }
 
+        const assessment =
+          checkAssessmentRequirements(true, row.workout_id) ??
+          assessCondition({
+            energy: row.energy,
+            fatigue: row.fatigue,
+            soreness: row.soreness,
+        });
+
         return Response.json(
             {
               checkin: {
@@ -227,8 +264,10 @@ export async function POST(request: Request) {
                 energy: row.energy,
                 fatigue: row.fatigue,
                 soreness: row.soreness,
+                workoutId: row.workout_id,
                 createdAt: row.created_at,
               },
+              assessment,
             },
             { status: 201 }
           );
@@ -265,7 +304,7 @@ export async function PATCH(request: Request) {
         );
     }
 
-    const { date, sleepMinutes, energy, fatigue, soreness } = validation.data;
+    const { date, sleepMinutes, energy, fatigue, soreness, workoutId } = validation.data;
 
       const databaseUrl = process.env.DATABASE_URL;
 
@@ -288,7 +327,8 @@ export async function PATCH(request: Request) {
                 sleep_minutes = ${sleepMinutes},
                 energy = ${energy},
                 fatigue = ${fatigue},
-                soreness = ${soreness}
+                soreness = ${soreness},
+                workout_id = ${workoutId}::uuid
             WHERE checkin_date = ${date}::date
             RETURNING
                 id,
@@ -297,6 +337,7 @@ export async function PATCH(request: Request) {
                 energy,
                 fatigue,
                 soreness,
+                workout_id,
                 created_at
             `;
     
@@ -307,7 +348,15 @@ export async function PATCH(request: Request) {
               { error: "No check-in exists for this date." },
               { status: 404 }
             );
-          }
+        }
+
+        const assessment =
+          checkAssessmentRequirements(true, row.workout_id) ??
+          assessCondition({
+            energy: row.energy,
+            fatigue: row.fatigue,
+            soreness: row.soreness,
+        });
 
         return Response.json(
             {
@@ -319,8 +368,10 @@ export async function PATCH(request: Request) {
                 energy: row.energy,
                 fatigue: row.fatigue,
                 soreness: row.soreness,
+                workoutId: row.workout_id,
                 createdAt: row.created_at,
               },
+              assessment,
             },
             { status: 200 }
           );

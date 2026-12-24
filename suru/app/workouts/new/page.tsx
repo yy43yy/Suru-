@@ -33,7 +33,9 @@ export default function NewWorkoutPage() {
         event.preventDefault();
       
         if (isSaving) return;
-      
+        const returnTo = new URL(window.location.href).searchParams.get("returnTo");
+
+        const returnToCheckin = returnTo ==="/checkin"
         const formData = new FormData(event.currentTarget);
       
         let steps: ReturnType<typeof readWorkoutSteps>;
@@ -69,8 +71,14 @@ export default function NewWorkoutPage() {
             throw new Error(data.error ?? "Unable to save workout.");
           }
       
-          setMessage("Workout saved. Opening details...");
-          router.push(`/workouts/${data.workout.id}`);
+          setMessage(
+            returnToCheckin
+            ?"Workout saved. Returning to check-in..."
+            :"Workout saved. Opening details...");
+          router.push(
+            returnToCheckin
+            ?`/checkin`
+            :`/workouts/${data.workout.id}`);
         } catch (error) {
           setMessage(
             error instanceof Error

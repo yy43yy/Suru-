@@ -221,6 +221,21 @@ Run conversion tests without starting the server or connecting to the database:
 npm run test:form
 ```
 
+## Initial condition assessment rules
+
+Run the assessment tests without a server or database:
+
+```powershell
+npm run test:assessment
+```
+
+The tests cover missing-input requirements, pain taking priority, each
+adjustment signal and their combinations, explanations matching reported
+conditions, and the remaining keep cases. They verify the implemented product
+rules; they do not establish clinical validity or workout safety. These initial
+rules use energy, fatigue, and soreness. Sleep, workout difficulty, and training
+volume are not evaluated yet.
+
 ## Known follow-ups
 
 - The frontend still contains an unused localStorage-reading helper and old

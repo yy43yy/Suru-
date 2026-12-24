@@ -69,6 +69,18 @@ const invalidCases = [
     body: JSON.stringify({ ...example, ...fields }),
     error: conditionError,
   })),
+  ...[
+    ["an empty workout ID", ""],
+    ["a malformed workout ID", "not-a-uuid"],
+    ["a numeric workout ID", 123],
+    ["a boolean workout ID", false],
+    ["an array workout ID", []],
+    ["an object workout ID", {}],
+  ].map(([name, workoutId]) => ({
+    name: `rejects ${name}`,
+    body: JSON.stringify({ ...example, workoutId }),
+    error: "Workout ID must be a valid UUID or null.",
+  })),
 ];
 
 for (const method of ["POST", "PATCH"]) {

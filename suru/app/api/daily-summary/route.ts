@@ -1,5 +1,9 @@
 import { neon } from "@neondatabase/serverless";
 import { connection } from "next/server";
+import {
+  checkAssessmentRequirements,
+  assessCondition,
+} from "@/app/lib/workout-assessment";
 
 export async function GET(request: Request) {
   await connection();
@@ -33,7 +37,7 @@ export async function GET(request: Request) {
     const sql = neon(databaseUrl);
 
     const checkins = await sql`
-      SELECT sleep_minutes, energy, fatigue, soreness
+      SELECT sleep_minutes, energy, fatigue, soreness, workout_id
       FROM daily_checkins
       WHERE checkin_date = ${date}::date
     `;
@@ -52,8 +56,19 @@ export async function GET(request: Request) {
     const checkin = checkins[0];
     const training = totals[0];
 
+    const assessment = checkAssessmentRequirements(
+      Boolean(checkin),
+      checkin?.workout_id || null
+    )??
+    assessCondition({
+      energy: checkin?.energy ?? "normal",
+      fatigue: checkin?.fatigue ?? "low",
+      soreness: checkin?.soreness ?? "none",
+    });
+
     return Response.json({
       date,
+      assessment,
       checkin: checkin
         ? {
             sleepHours:
@@ -63,6 +78,7 @@ export async function GET(request: Request) {
             energy: checkin.energy,
             fatigue: checkin.fatigue,
             soreness: checkin.soreness,
+            workoutId: checkin.workout_id,
           }
         : null,
       recentTraining: {

@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect,useState } from "react";
-
+import Link from "next/link";
+import WorkoutDetails from "../workouts/[id]/workout-details";
+import type { WorkoutAssessment } from "../lib/workout-assessment";
+import styles from "./checkin.module.css";
 
 type Checkin = {
     date: string;
@@ -9,6 +12,7 @@ type Checkin = {
     energy: string;
     fatigue: string;
     soreness: string;
+    workoutId: string | null;
   };
   
   type RecentTraining = {
@@ -16,6 +20,20 @@ type Checkin = {
     endDate: string;
     runCount: number;
     totalDistanceKm: number;
+  };
+
+
+type WorkoutOption = {
+    id:string;
+    name:string;
+}
+
+const assessmentTitles: Record<WorkoutAssessment["decision"], string> = {
+    checkin_required: "Complete your check-in",
+    workout_required: "Choose a workout",
+    keep: "No adjustment suggested",
+    adjust: "Consider adjusting your workout",
+    rest: "Pause your planned run",
   };
 
 export default function CheckinPage() {
@@ -32,7 +50,17 @@ export default function CheckinPage() {
     const [energy, setEnergy] = useState("");
     const [fatigue, setFatigue] = useState("");
     const [soreness, setSoreness] = useState("");
+
+    // This is for the workout selection in the check in page
+
+    const [workouts, setWorkouts] = useState<WorkoutOption[]>([]);
+    const [selectedWorkoutId, setSelectedWorkoutId] = useState("");
+    const [isLoadingWorkouts, setIsLoadingWorkouts] = useState(true);
+    const [workoutsError, setWorkoutsError] = useState("");
     
+    //This is for the assessment 
+
+    const[assessment, setAssessment] = useState<WorkoutAssessment | null>(null);
 
     const [recentTraining, setRecentTraining] =
         useState<RecentTraining | null>(null);
@@ -62,6 +90,7 @@ export default function CheckinPage() {
                     energy: formData.get("energy"),
                     fatigue: formData.get("fatigue"),
                     soreness: formData.get("soreness"),
+                    workoutId: selectedWorkoutId || null,
                 }),
         })
 
@@ -71,6 +100,8 @@ export default function CheckinPage() {
             throw new Error(data.error ?? "Unable to save the check-in.");
           }
           setExistingCheckin(data.checkin);
+          setAssessment(data.assessment ?? null);
+          setSelectedWorkoutId(data.checkin.workoutId ?? "");
           setMessage(
   isUpdating ? "Check-in updated." : "Check-in saved."
 );
@@ -111,6 +142,8 @@ export default function CheckinPage() {
                         : null;
 
                     setRecentTraining(data.recentTraining);
+
+                    setAssessment(data.assessment ?? null);
                   
                     setExistingCheckin(checkin);
                     setSleepHours(
@@ -119,6 +152,7 @@ export default function CheckinPage() {
                     setEnergy(checkin?.energy ?? "");
                     setFatigue(checkin?.fatigue ?? "");
                     setSoreness(checkin?.soreness ?? "");
+                    setSelectedWorkoutId(checkin?.workoutId ?? "");
                   }
             }catch(error){
                 if(actice){
@@ -143,144 +177,363 @@ export default function CheckinPage() {
 },[date])
 
 
+    useEffect(() => {
+        let active = true;
+
+        async function loadWorkouts(){
+
+            try{
+                const response = await fetch("/api/workouts");
+                const data = await response.json();
+                
+                if(!response.ok){
+                    throw new Error(data.error ?? "Unable to load workouts.");
+                }
+
+                if(active){
+                    setWorkouts(data.workouts);
+                }
+            }catch(error){
+                if(active){
+                    setWorkoutsError(
+                        error instanceof Error
+                          ? error.message
+                          : "Unable to load workouts."
+                    );
+                }
+            }finally{
+                if(active){
+                    setIsLoadingWorkouts(false);
+                }
+            }
+        }
+
+        loadWorkouts();
+        return () => {
+            active = false;
+        };
+    },[])
+
+
+
+// Detect unsaved changes 
+// in the event of we need to update unsaved changes 
+
+const enteredSleepHours =
+    sleepHours.trim() === "" ?null : Number(sleepHours);
+
+const hasUnsavedChanges = 
+    existingCheckin !== null &&
+    (
+        enteredSleepHours !== existingCheckin.sleepHours ||
+        energy !== existingCheckin.energy ||
+        fatigue !== existingCheckin.fatigue ||
+        soreness !== existingCheckin.soreness ||
+        selectedWorkoutId !== (existingCheckin.workoutId ?? "")
+    );
+    const assessmentReady = Boolean(
+      date && !isLoading && !loadError && assessment && !isSaving && !hasUnsavedChanges
+    );
+    const assessmentDecision = assessmentReady && assessment
+      ? assessment.decision
+      : "pending";
+
     return (
-      <main>
-        <h1>Daily check-in</h1>
-        <p>How are you feeling today?</p>
+      <main className={styles.page}>
+        <header className={styles.intro}>
+          <p className={styles.eyebrow}>A MOMENT BEFORE YOUR RUN</p>
+          <h1>Daily check-in</h1>
+          <p>Check in with your body, then review the run you have in mind.</p>
+        </header>
 
-        <form onSubmit={saveCheckin}>
-            <p>
-            <label htmlFor="date">Date</label>
-            <input
-  id="date"
-  name="date"
-  type="date"
-  value={date}
-  onChange={(event) => {
-    setDate(event.target.value);
-    setExistingCheckin(null);
-    setMessage("");
-    setLoadError("");
-    setIsLoading(true);
-    setRecentTraining(null);
-  }}
-  disabled={isSaving}
-  required
-/>
-            </p>
+        <form className={styles.layout} onSubmit={saveCheckin} aria-busy={isLoading || isSaving}>
+          <section className={styles.dateBar} aria-label="Check-in date">
+            <div className={styles.dateField}>
+              <div>
+                <label htmlFor="date">Check-in date</label>
+                <small>Choose a day to get started.</small>
+              </div>
+              <input
+                id="date"
+                name="date"
+                type="date"
+                value={date}
+                onChange={(event) => {
+                  setDate(event.target.value);
+                  setExistingCheckin(null);
+                  setSelectedWorkoutId("");
+                  setMessage("");
+                  setLoadError("");
+                  setIsLoading(Boolean(event.target.value));
+                  setRecentTraining(null);
+                  setAssessment(null);
+                }}
+                disabled={isSaving}
+                required
+              />
+            </div>
+            <span className={styles.dateStatus}>
+              <span aria-hidden="true" />
+              {!date ? "Your daily running journal"
+                : isLoading ? "Loading your check-in..."
+                : loadError ? "Unable to load"
+                : hasUnsavedChanges ? "Unsaved changes"
+                : existingCheckin ? "Saved check-in"
+                : "New check-in"}
+            </span>
+          </section>
 
-            <p>
-                <label htmlFor="sleepHours">Hours of sleep</label>
-                <input
-                    id="sleepHours"
-                    name="sleepHours"
-                    type="number"
-                    min="0"
-                    max="24"
-                    step="0.1"
-                    value={sleepHours}
-                    onChange={(event) => setSleepHours(event.target.value)}
-                />
-            </p>
+          {loadError && <p role="alert" className={`${styles.error} ${styles.dateError}`}>{loadError}</p>}
 
-            <p>
-                <label htmlFor="energy">Energy</label>
-                <select id="energy" name="energy" value={energy}
-                    onChange={(event) => setEnergy(event.target.value)} required>
-                    <option value="" disabled>Choose your energy level</option>
+          <div className={styles.mainColumn}>
+            <section className={styles.card} aria-labelledby="condition-heading">
+              <div className={styles.sectionHeading}>
+                <span className={styles.sectionNumber} aria-hidden="true">01</span>
+                <div>
+                  <h2 id="condition-heading">How’s your body feeling?</h2>
+                  <p>A quick snapshot before you head out.</p>
+                </div>
+              </div>
+
+              <fieldset
+                className={styles.fields}
+                disabled={!date || isLoading || isSaving || Boolean(loadError)}
+              >
+                <legend className={styles.srOnly}>Your condition</legend>
+
+                <div className={styles.sleepRow}>
+                  <label htmlFor="sleepHours">
+                    <span className={styles.fieldLabel}>
+                      Last night’s sleep <span className={styles.optional}>Optional</span>
+                    </span>
+                    <span className={styles.fieldHint}>How much sleep did you get?</span>
+                  </label>
+                  <div className={styles.sleepInput}>
+                    <input
+                      id="sleepHours"
+                      name="sleepHours"
+                      type="number"
+                      min="0"
+                      max="24"
+                      step="0.1"
+                      placeholder="7.5"
+                      value={sleepHours}
+                      onChange={(event) => setSleepHours(event.target.value)}
+                    />
+                    <span aria-hidden="true">hours</span>
+                  </div>
+                </div>
+
+                <div className={styles.conditionRow}>
+                  <label htmlFor="energy">
+                    <span className={styles.fieldLabel}>Energy</span>
+                    <span className={styles.fieldHint}>Your energy for the day.</span>
+                  </label>
+                  <select id="energy" name="energy" value={energy} onChange={(event) => setEnergy(event.target.value)} required>
+                    <option value="" disabled>Choose level</option>
                     <option value="low">Low</option>
                     <option value="normal">Normal</option>
                     <option value="high">High</option>
-                </select>
-            </p>
+                  </select>
+                </div>
 
-            <p>
-                <label htmlFor="fatigue">Fatigue</label>
-                <select id="fatigue" name="fatigue" value={fatigue}
-                    onChange={(event) => setFatigue(event.target.value)} required>
-                    <option value="" disabled>Choose your fatigue level</option>
+                <div className={styles.conditionRow}>
+                  <label htmlFor="fatigue">
+                    <span className={styles.fieldLabel}>Fatigue</span>
+                    <span className={styles.fieldHint}>How tired does your body feel?</span>
+                  </label>
+                  <select id="fatigue" name="fatigue" value={fatigue} onChange={(event) => setFatigue(event.target.value)} required>
+                    <option value="" disabled>Choose level</option>
                     <option value="low">Low</option>
                     <option value="moderate">Moderate</option>
                     <option value="high">High</option>
-                </select>
-            </p>
+                  </select>
+                </div>
 
-            <p>
-                <label htmlFor="soreness">Soreness</label>
-                <select id="soreness" name="soreness" value={soreness}
-                    onChange={(event) => setSoreness(event.target.value)} required>
-                    <option value="" disabled>Choose your soreness level</option>
+                <div className={styles.conditionRow}>
+                  <label htmlFor="soreness">
+                    <span className={styles.fieldLabel}>Soreness</span>
+                    <span className={styles.fieldHint}>Any soreness or pain?</span>
+                  </label>
+                  <select id="soreness" name="soreness" value={soreness} onChange={(event) => setSoreness(event.target.value)} required>
+                    <option value="" disabled>Choose level</option>
                     <option value="none">None</option>
                     <option value="mild">Mild</option>
                     <option value="significant">Significant</option>
                     <option value="pain">Pain</option>
+                  </select>
+                </div>
+              </fieldset>
+            </section>
+
+            <section className={styles.card} aria-labelledby="workout-heading">
+              <div className={styles.sectionHeading}>
+                <span className={styles.sectionNumber} aria-hidden="true">02</span>
+                <div>
+                  <h2 id="workout-heading">The run you have in mind</h2>
+                  <p>Choose a saved workout for Suru to review.</p>
+                </div>
+              </div>
+
+              <div className={styles.workoutField}>
+                <label htmlFor="selectedWorkout">Intended workout</label>
+                <select
+                  id="selectedWorkout"
+                  value={selectedWorkoutId}
+                  onChange={(event) => setSelectedWorkoutId(event.target.value)}
+                  disabled={!date || isLoading || isSaving || Boolean(loadError) || isLoadingWorkouts || Boolean(workoutsError) || workouts.length === 0}
+                >
+                  <option value="">
+                    {isLoadingWorkouts ? "Loading workouts..." : "Choose a workout"}
+                  </option>
+                  {workouts.map((workout) => (
+                    <option key={workout.id} value={workout.id}>{workout.name}</option>
+                  ))}
                 </select>
-            </p>
+              </div>
 
-            <button
-            type="submit"
-            disabled={isSaving || isLoading || !date || Boolean(loadError)}
+              {workoutsError && <p role="alert" className={styles.error}>{workoutsError}</p>}
+
+              {!isLoadingWorkouts && !workoutsError && workouts.length === 0 ? (
+                <div className={styles.emptyWorkouts}>
+                  <p>Your workout library is empty. Create a session to review it here.</p>
+                  <Link className={styles.inlineLink} href="/workouts/new?returnTo=%2Fcheckin">
+                    Create your first workout <span aria-hidden="true">→</span>
+                  </Link>
+                </div>
+              ) : (
+                <p className={styles.workoutHint}>Your saved workout template stays unchanged.</p>
+              )}
+
+              {selectedWorkoutId && (
+                <details className={styles.workoutDisclosure} key={selectedWorkoutId}>
+                  <summary>View workout steps</summary>
+                  <div className={styles.workoutPreview}>
+                    <WorkoutDetails key={selectedWorkoutId} id={selectedWorkoutId} />
+                  </div>
+                </details>
+              )}
+            </section>
+
+            <div className={styles.saveFooter}>
+              <p>Save your check-in to get an assessment of your intended workout.</p>
+              <button
+                type="submit"
+                className={styles.saveButton}
+                disabled={isSaving || isLoading || !date || Boolean(loadError)}
+              >
+                {isSaving ? "Saving..." : isLoading ? "Loading..." : existingCheckin ? "Update check-in" : "Save check-in"}
+                <span aria-hidden="true">→</span>
+              </button>
+            </div>
+            {message && <p role="status" className={styles.message}>{message}</p>}
+          </div>
+
+          <aside className={styles.sidebar} aria-label="Assessment and training context">
+            <section
+              className={`${styles.card} ${styles.assessmentCard}`}
+              data-decision={assessmentDecision}
+              aria-labelledby="assessment-heading"
+              aria-live="polite"
             >
-                {isSaving
-                    ? "Saving..."
-                    : isLoading
-                    ? "Loading..."
-                    : existingCheckin
-                        ? "Update check-in"
-                        : "Save check-in"}
-            </button>
-            <p role="status">{message}</p>
-        </form>
+              <div className={styles.assessmentTop}>
+                <span aria-hidden="true" />
+                <h2 id="assessment-heading">Workout assessment</h2>
+              </div>
+              <div className={styles.assessmentSymbol} aria-hidden="true">
+                {assessmentDecision === "keep" ? "✓" : assessmentDecision === "adjust" ? "↗" : assessmentDecision === "rest" ? "Ⅱ" : "↗"}
+              </div>
 
-        {date && !isLoading && !loadError && recentTraining && (
-            <section>
-                <h2>Previous 7 days</h2>
+              {!date ? (
+                <>
+                  <h3>A little clarity before your run.</h3>
+                  <p className={styles.assessmentText}>Choose a date, check in with your body, and pick your intended workout.</p>
+                  <ol className={styles.nextSteps}>
+                    <li><span>1</span> Record how you’re feeling</li>
+                    <li><span>2</span> Choose your workout</li>
+                    <li><span>3</span> Save to see your assessment</li>
+                  </ol>
+                </>
+              ) : isLoading ? (
+                <>
+                  <h3>Getting your check-in.</h3>
+                  <p className={styles.assessmentText}>Loading your saved condition and intended workout...</p>
+                </>
+              ) : loadError ? (
+                <>
+                  <h3>Let’s try that again.</h3>
+                  <p className={styles.assessmentText}>Your check-in couldn’t be loaded. Select the date again to retry.</p>
+                </>
+              ) : isSaving ? (
+                <>
+                  <h3>Updating your assessment.</h3>
+                  <p className={styles.assessmentText}>Saving your check-in...</p>
+                </>
+              ) : hasUnsavedChanges ? (
+                <>
+                  <h3>Your check-in has changed.</h3>
+                  <p className={styles.assessmentText}>You have unsaved changes. Save your check-in to update the assessment.</p>
+                </>
+              ) : assessment ? (
+                <>
+                  <h3>{assessmentTitles[assessment.decision]}</h3>
+                  <p className={styles.assessmentText}>{assessment.explanation}</p>
+                </>
+              ) : (
+                <>
+                  <h3>Start with how you feel.</h3>
+                  <p className={styles.assessmentText}>Complete and save your check-in to review the workout you have in mind.</p>
+                </>
+              )}
 
+              <p className={styles.assessmentNote}>
+                {assessmentReady && existingCheckin?.workoutId
+                  ? "Based on your saved energy, fatigue, and soreness."
+                  : "Your assessment will use your saved check-in."}
+              </p>
+            </section>
+
+            <section className={styles.card} aria-labelledby="training-heading">
+              <div className={styles.trainingHeader}>
+                <h2 id="training-heading">Previous 7 days</h2>
                 <p>
-                {recentTraining.startDate} to {recentTraining.endDate}
+                  {date && recentTraining && !isLoading && !loadError
+                    ? `${recentTraining.startDate} — ${recentTraining.endDate}`
+                    : "The seven days before your selected date."}
                 </p>
-
-                <dl>
-                <dt>Runs logged</dt>
-                <dd>{recentTraining.runCount}</dd>
-
-                <dt>Total distance</dt>
-                <dd>{recentTraining.totalDistanceKm.toFixed(2)} km</dd>
-                </dl>
+              </div>
+              <dl className={styles.trainingMetrics}>
+                <div>
+                  <dt>Runs logged</dt>
+                  <dd>{recentTraining && !isLoading && !loadError ? recentTraining.runCount : "—"}</dd>
+                </div>
+                <div>
+                  <dt>Total distance</dt>
+                  <dd>
+                    {recentTraining && !isLoading && !loadError ? recentTraining.totalDistanceKm.toFixed(1) : "—"}
+                    <span>km</span>
+                  </dd>
+                </div>
+              </dl>
+              <p className={styles.contextHint}>
+                {date ? "Training context for this check-in. Totals reflect logged runs." : "Select a date to see your recent training."}
+              </p>
             </section>
-)}
 
-        {date && (
-            <section>
-                <h2>Saved check-in</h2>
-
-                {isLoading ? (
-                <p>Loading...</p>
-                ) : loadError ? (
-                <p role="alert">{loadError}</p>
-                ) : existingCheckin ? (
+            {date && existingCheckin && !isLoading && !loadError && (
+              <details className={`${styles.card} ${styles.snapshot}`}>
+                <summary>View saved check-in</summary>
                 <dl>
-                    <dt>Sleep</dt>
-                    <dd>
-                    {existingCheckin.sleepHours === null
-                        ? "Not recorded"
-                        : `${existingCheckin.sleepHours} hours`}
-                    </dd>
-
-                    <dt>Energy</dt>
-                    <dd>{existingCheckin.energy}</dd>
-
-                    <dt>Fatigue</dt>
-                    <dd>{existingCheckin.fatigue}</dd>
-
-                    <dt>Soreness</dt>
-                    <dd>{existingCheckin.soreness}</dd>
+                  <dt>Sleep</dt>
+                  <dd>{existingCheckin.sleepHours === null ? "Not recorded" : `${existingCheckin.sleepHours} hours`}</dd>
+                  <dt>Energy</dt><dd>{existingCheckin.energy}</dd>
+                  <dt>Fatigue</dt><dd>{existingCheckin.fatigue}</dd>
+                  <dt>Soreness</dt><dd>{existingCheckin.soreness}</dd>
                 </dl>
-                ) : (
-                <p>No check-in recorded for this date.</p>
-                )}
-            </section>
-)}
+              </details>
+            )}
+          </aside>
+        </form>
       </main>
     );
-  }
+}
