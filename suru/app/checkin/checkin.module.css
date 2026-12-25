@@ -78,7 +78,7 @@
 .assessmentCard h3 { margin: 0 0 13px; color: #3d5630; font-size: 23px; font-weight: 550; line-height: 1.25; letter-spacing: -.7px; }
 .assessmentCard[data-decision="adjust"] h3 { color: #735a2f; }
 .assessmentCard[data-decision="rest"] h3 { color: #81523f; }
-.assessmentText { margin: 0; color: #718062; font-size: 12px; line-height: 1.9; }
+.assessmentText { margin: 0; color: #718062; font-size: 12px; line-height: 1.9; overflow-wrap: anywhere; }
 .assessmentCard[data-decision="adjust"] .assessmentText { color: #8d7a57; }
 .assessmentCard[data-decision="rest"] .assessmentText { color: #966e5b; }
 .assessmentNote { margin: 22px 0 0; padding-top: 16px; border-top: 1px solid #dbe4ce; color: #7e8d6d; font-size: 10px; line-height: 1.8; }

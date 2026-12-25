@@ -221,7 +221,7 @@ Run conversion tests without starting the server or connecting to the database:
 npm run test:form
 ```
 
-## Initial condition assessment rules
+## Workout assessment rules
 
 Run the assessment tests without a server or database:
 
@@ -229,12 +229,61 @@ Run the assessment tests without a server or database:
 npm run test:assessment
 ```
 
-The tests cover missing-input requirements, pain taking priority, each
-adjustment signal and their combinations, explanations matching reported
-conditions, and the remaining keep cases. They verify the implemented product
-rules; they do not establish clinical validity or workout safety. These initial
-rules use energy, fatigue, and soreness. Sleep, workout difficulty, and training
-volume are not evaluated yet.
+Daily-summary, POST, and PATCH all call `assessWorkout(condition, plannedWorkout)`.
+It computes a recommendation from the saved check-in and the current selected
+workout context. The original workout template is never rewritten by assessment.
+
+Rules run in this order:
+
+| Input | Decision |
+| --- | --- |
+| No saved check-in | `checkin_required` |
+| Reported pain, including when no workout is selected | `rest` |
+| No selected workout, a missing workout, or no running steps | `workout_required` |
+| Low energy, high fatigue, or significant soreness | `adjust` |
+| Moderate fatigue with tempo, intervals, or long run | `adjust` |
+| No matching concern | `keep` (no adjustment suggested by these limited rules) |
+
+Explanations identify the intended workout and its prescribed running targets.
+Distance-based and time-based running remain separate. The category-sensitive
+moderate-fatigue rule is an initial conservative product heuristic. It is not a
+clinically validated threshold, and workout labels do not establish actual
+relative intensity for an individual runner. Sleep and recent mileage are shown
+as context; no universal distance or duration cutoff is inferred without a runner
+baseline. Automatic changes to pace, repetitions, distance, or duration are not
+implemented.
+
+The [NHS running-injury guidance](https://www.nhs.uk/live-well/exercise/knee-pain-and-other-running-injuries/)
+informs pain handling. The [HSS recovery overview](https://news.hss.edu/rest-days-are-good-active-recovery-days-can-be-better/)
+provides background on balancing demanding training with recovery. These sources
+do not validate the exact decision rules above. Tests verify software behaviour,
+priority, explanations, and preserved inputs; they do not establish workout safety.
+
+## Workout summary calculations
+
+Run the summary tests without a server or database:
+
+```powershell
+npm run test:summary
+```
+
+The summary keeps distance-based running, time-based running, between-repetition
+recovery, and explicitly entered rest after steps separate. Distance and duration
+are multiplied by repetitions; recovery applies only between repetitions within
+the same step. Explicit rest after a step is counted once, including an entered
+final rest. Time-based running is not a total workout duration for mixed workouts.
+The tests also check that inputs remain unchanged and unsafe numeric totals fail.
+
+## Check-in response tests
+
+```powershell
+npm run test:checkin-responses
+```
+
+These tests execute the real check-in handlers, workout-context loader, summary
+calculator, and condition rules with a mocked database. They check matching
+workout context in daily-summary, POST, and PATCH; cleared or missing workouts;
+and existing conflict/not-found responses. No server or real database is used.
 
 ## Known follow-ups
 
@@ -244,5 +293,6 @@ volume are not evaluated yet.
   automated migration tracking are not implemented.
 - Add authentication, record ownership, and deployment configuration before
   opening this shared database-backed journal to multiple users.
-- The 10-week graph and intelligent recommendations remain future work. No
-  recommendation quality or production-readiness claim is made by this milestone.
+- The 10-week graph, baseline-aware load analysis, and specific workout
+  adjustments remain future work. The current assessment uses initial explicit
+  rules; no clinical-validation or production-readiness claim is made.

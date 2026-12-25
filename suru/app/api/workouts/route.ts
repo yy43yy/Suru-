@@ -3,6 +3,7 @@ import { Catamaran } from "next/font/google";
 import { connection } from "next/server";
 import { randomUUID } from "node:crypto";
 
+
 // THIS CONTAINS DETAILED WORKOUT
 type WorkoutStepInput = {
   durationSeconds?: number | null;

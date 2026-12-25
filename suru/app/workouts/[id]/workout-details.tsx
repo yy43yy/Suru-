@@ -1,12 +1,15 @@
 "use client"
 
 import { useEffect, useState } from "react";
+import type { WorkoutSummary } from "@/app/lib/workout-summary";
+import styles from "./workout-details.module.css";
 
 type Workout = {
     id: string;
     name:string;
     workoutType: string;
     steps: WorkoutStep[];
+    summary: WorkoutSummary;
 };
 
 type WorkoutStep = {
@@ -21,11 +24,26 @@ type WorkoutStep = {
   };
 
 
-  function formatPace(secondsPerKm:number):string {
+function formatPace(secondsPerKm:number):string {
     const minutes = Math.floor(secondsPerKm / 60);
     const seconds = secondsPerKm % 60;
 
     return `${minutes}:${seconds.toString().padStart(2,"0")} min/km`;
+  }
+
+
+  function formatDuration(totalSeconds: number): string {
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+  
+    const parts: string[] = [];
+  
+    if (hours > 0) parts.push(`${hours} hr`);
+    if (minutes > 0) parts.push(`${minutes} min`);
+    if (seconds > 0) parts.push(`${seconds} sec`);
+  
+    return parts.join(" ") || "0 sec";
   }
 export default function WorkoutDetails({ id }: { id: string } ) {
 
@@ -87,6 +105,57 @@ export default function WorkoutDetails({ id }: { id: string } ) {
             <h2>{workout.name}</h2>
             <p>Type {workout.workoutType.replaceAll("_"," ")}</p>
 
+
+            <section aria-label="Workout summary">
+  <h3>Workout summary</h3>
+
+  <dl className={styles.summaryGrid}>
+    <div>
+      <dt>Distance-based running</dt>
+      <dd>
+        {workout.summary.distanceBasedMeters > 0
+          ? `${(
+              workout.summary.distanceBasedMeters / 1000
+            ).toLocaleString("en-GB", {
+              maximumFractionDigits: 3,
+            })} km`
+          : "—"}
+      </dd>
+    </div>
+
+    <div>
+      <dt>Time-based running</dt>
+      <dd>
+        {workout.summary.timeBasedSeconds > 0
+          ? formatDuration(workout.summary.timeBasedSeconds)
+          : "—"}
+      </dd>
+    </div>
+
+    <div>
+      <dt>Recovery between repetitions</dt>
+      <dd>
+        {workout.summary.recoverySeconds > 0
+          ? formatDuration(workout.summary.recoverySeconds)
+          : "None specified"}
+      </dd>
+    </div>
+
+    <div>
+      <dt>Rest after steps</dt>
+      <dd>
+        {workout.summary.restAfterSeconds > 0
+          ? formatDuration(workout.summary.restAfterSeconds)
+          : "None specified"}
+      </dd>
+    </div>
+  </dl>
+
+  <p>
+    Running time covers time-based steps. Distance-based efforts
+    add running time that isn’t included in that figure.
+  </p>
+</section>
             <h3>Steps</h3>
 
             <ol>

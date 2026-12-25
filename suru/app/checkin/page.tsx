@@ -487,9 +487,11 @@ const hasUnsavedChanges =
               )}
 
               <p className={styles.assessmentNote}>
-                {assessmentReady && existingCheckin?.workoutId
-                  ? "Based on your saved energy, fatigue, and soreness."
-                  : "Your assessment will use your saved check-in."}
+                {assessmentReady && assessment?.decision === "rest"
+                  ? "Reported pain takes priority regardless of the intended workout."
+                  : assessmentReady && existingCheckin?.workoutId
+                    ? "Uses energy, fatigue, soreness, and workout type. Sleep and recent mileage are shown for context."
+                    : "Your assessment will use your saved check-in and selected workout."}
               </p>
             </section>
 

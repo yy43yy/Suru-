@@ -1,9 +1,7 @@
 import { neon } from "@neondatabase/serverless";
 import { connection } from "next/server";
-import {
-  checkAssessmentRequirements,
-  assessCondition,
-} from "@/app/lib/workout-assessment";
+import { assessWorkout } from "@/app/lib/workout-assessment";
+import { loadWorkoutContext } from "@/app/lib/workout-context";
 
 type CheckinInput = {
   date: string;
@@ -246,13 +244,13 @@ export async function POST(request: Request) {
           );
         }
 
-        const assessment =
-          checkAssessmentRequirements(true, row.workout_id) ??
-          assessCondition({
+        const plannedWorkout = await loadWorkoutContext(sql, row.workout_id);
+
+        const assessment = assessWorkout({
             energy: row.energy,
             fatigue: row.fatigue,
             soreness: row.soreness,
-        });
+        }, plannedWorkout);
 
         return Response.json(
             {
@@ -268,6 +266,7 @@ export async function POST(request: Request) {
                 createdAt: row.created_at,
               },
               assessment,
+              plannedWorkout,
             },
             { status: 201 }
           );
@@ -350,13 +349,13 @@ export async function PATCH(request: Request) {
             );
         }
 
-        const assessment =
-          checkAssessmentRequirements(true, row.workout_id) ??
-          assessCondition({
+        const plannedWorkout = await loadWorkoutContext(sql, row.workout_id);
+
+        const assessment = assessWorkout({
             energy: row.energy,
             fatigue: row.fatigue,
             soreness: row.soreness,
-        });
+        }, plannedWorkout);
 
         return Response.json(
             {
@@ -372,6 +371,7 @@ export async function PATCH(request: Request) {
                 createdAt: row.created_at,
               },
               assessment,
+              plannedWorkout,
             },
             { status: 200 }
           );

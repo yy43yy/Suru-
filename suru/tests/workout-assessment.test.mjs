@@ -10,7 +10,7 @@ const source = readFileSync(
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 },
 });
-const { checkAssessmentRequirements, assessCondition } = await import(
+const { checkAssessmentRequirements, assessCondition, assessWorkout } = await import(
   `data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`
 );
 
@@ -120,4 +120,134 @@ test("assessment leaves the original check-in unchanged", () => {
   const before = { ...condition };
   assessCondition(condition);
   assert.deepEqual(condition, before);
+});
+
+function plannedWorkout(workoutType = "intervals", overrides = {}) {
+  return {
+    id: workoutId,
+    name: "400 m repeats",
+    workoutType,
+    summary: {
+      stepCount: 3, distanceBasedMeters: 2400, timeBasedSeconds: 1200,
+      recoverySeconds: 450, restAfterSeconds: 120,
+    },
+    ...overrides,
+  };
+}
+
+const normalCondition = { energy: "normal", fatigue: "low", soreness: "none" };
+
+for (const workout of [null, plannedWorkout()]) {
+  test(`workout assessment requires a check-in ${workout ? "with" : "without"} a plan`, () => {
+    assert.equal(assessWorkout(null, workout).decision, "checkin_required");
+  });
+}
+
+test("pain takes priority even without a selected workout", () => {
+  const result = assessWorkout({ ...normalCondition, soreness: "pain" }, null);
+  assert.equal(result.decision, "rest");
+  assert.match(result.explanation, /reported pain/i);
+});
+
+for (const type of ["recovery", "easy", "tempo", "intervals", "long_run"]) {
+  test(`pain overrides the ${type} plan and other adjustment signals`, () => {
+    const result = assessWorkout(
+      { energy: "low", fatigue: "high", soreness: "pain" }, plannedWorkout(type)
+    );
+    assert.equal(result.decision, "rest");
+  });
+
+  test(`low energy still prompts review of a ${type} workout`, () => {
+    const result = assessWorkout({ ...normalCondition, energy: "low" }, plannedWorkout(type));
+    assert.equal(result.decision, "adjust");
+    assert.match(result.explanation, /low energy/);
+    assert.ok(result.explanation.includes(type.replaceAll("_", " ")));
+  });
+
+  test(`a normal condition produces a limited keep result for ${type}`, () => {
+    const result = assessWorkout(normalCondition, plannedWorkout(type));
+    assert.equal(result.decision, "keep");
+    assert.match(result.explanation, /400 m repeats/);
+    assert.doesNotMatch(result.explanation, /safe|medically cleared|good condition for/i);
+  });
+}
+
+test("a check-in without a selected workout requests one", () => {
+  assert.equal(assessWorkout(normalCondition, null).decision, "workout_required");
+});
+
+test("an empty workout cannot receive a keep result", () => {
+  const result = assessWorkout(normalCondition, plannedWorkout("easy", {
+    summary: { stepCount: 0, distanceBasedMeters: 0, timeBasedSeconds: 0, recoverySeconds: 0, restAfterSeconds: 0 },
+  }));
+  assert.equal(result.decision, "workout_required");
+  assert.match(result.explanation, /running step/i);
+});
+
+for (const type of ["tempo", "intervals", "long_run"]) {
+  test(`moderate fatigue prompts extra review of a ${type} session`, () => {
+    const result = assessWorkout({ ...normalCondition, fatigue: "moderate" }, plannedWorkout(type));
+    assert.equal(result.decision, "adjust");
+    assert.match(result.explanation, /moderate fatigue/);
+    assert.ok(result.explanation.includes(type.replaceAll("_", " ")));
+  });
+}
+
+for (const type of ["easy", "recovery"]) {
+  test(`moderate fatigue alone does not trigger the demanding-session rule for ${type}`, () => {
+    assert.equal(
+      assessWorkout({ ...normalCondition, fatigue: "moderate" }, plannedWorkout(type)).decision,
+      "keep"
+    );
+  });
+}
+
+test("the contextual explanation retains every reported adjustment concern", () => {
+  const result = assessWorkout(
+    { energy: "low", fatigue: "high", soreness: "significant" }, plannedWorkout()
+  );
+  for (const phrase of ["low energy", "high fatigue", "significant soreness"]) {
+    assert.ok(result.explanation.includes(phrase));
+  }
+});
+
+test("mixed running targets stay separate in the explanation", () => {
+  const result = assessWorkout(normalCondition, plannedWorkout());
+  assert.match(result.explanation, /2\.4 km in distance-based steps/);
+  assert.match(result.explanation, /20 min in time-based steps/);
+  assert.doesNotMatch(result.explanation, /total duration/i);
+});
+
+test("time-only context formats hours, minutes, and seconds without inventing distance", () => {
+  const result = assessWorkout(normalCondition, plannedWorkout("easy", {
+    summary: { stepCount: 1, distanceBasedMeters: 0, timeBasedSeconds: 3930, recoverySeconds: 0, restAfterSeconds: 0 },
+  }));
+  assert.match(result.explanation, /1 hr 5 min 30 sec in time-based steps/);
+  assert.doesNotMatch(result.explanation, / km /);
+});
+
+test("distance-only context does not invent running time", () => {
+  const result = assessWorkout(normalCondition, plannedWorkout("easy", {
+    summary: { stepCount: 1, distanceBasedMeters: 5000, timeBasedSeconds: 0, recoverySeconds: 0, restAfterSeconds: 0 },
+  }));
+  assert.match(result.explanation, /5 km in distance-based steps/);
+  assert.doesNotMatch(result.explanation, /time-based| min| sec/);
+});
+
+test("no universal distance cutoff is inferred without a runner baseline", () => {
+  const result = assessWorkout(normalCondition, plannedWorkout("easy", {
+    summary: { stepCount: 1, distanceBasedMeters: 50000, timeBasedSeconds: 0, recoverySeconds: 0, restAfterSeconds: 0 },
+  }));
+  assert.equal(result.decision, "keep");
+  assert.match(result.explanation, /50 km in distance-based steps/);
+});
+
+test("the combined assessment does not alter the condition or original workout", () => {
+  const condition = Object.freeze({ ...normalCondition, fatigue: "moderate" });
+  const workout = plannedWorkout();
+  Object.freeze(workout.summary);
+  Object.freeze(workout);
+  const before = structuredClone({ condition, workout });
+  assessWorkout(condition, workout);
+  assert.deepEqual({ condition, workout }, before);
 });
