@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { assessWorkout } from "@/app/lib/workout-assessment";
 
 import { loadWorkoutContext } from "@/app/lib/workout-context";
+import { checkinReadingsFromRow } from "@/app/lib/checkin-readings";
 
 export async function GET(request: Request) {
   await connection();
@@ -36,7 +37,9 @@ export async function GET(request: Request) {
     const sql = neon(databaseUrl);
 
     const checkins = await sql`
-      SELECT sleep_minutes, energy, fatigue, soreness, workout_id
+      SELECT
+        sleep_minutes, energy, fatigue, soreness, workout_id,
+        hrv_ms, hrv_status, hrv_metric, resting_hr_bpm, measurement_source
       FROM daily_checkins
       WHERE checkin_date = ${date}::date
     `;
@@ -83,6 +86,7 @@ export async function GET(request: Request) {
             fatigue: checkin.fatigue,
             soreness: checkin.soreness,
             workoutId: checkin.workout_id,
+            ...checkinReadingsFromRow(checkin),
           }
         : null,
       recentTraining: {

@@ -11,6 +11,7 @@
     "test:assessment": "node --test tests/workout-assessment.test.mjs",
     "test:summary": "node --test tests/workout-summary.test.mjs",
     "test:checkin-responses": "node --test tests/checkin-responses.test.mjs",
+    "test:readings": "node --test tests/checkin-readings.test.mjs",
     "test:api": "node --test tests/trainings-api.test.mjs tests/checkins-api.test.mjs tests/workouts-api.test.mjs"
   },
   "dependencies": {

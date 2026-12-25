@@ -64,12 +64,14 @@ const expectedSummary = {
 function fakeDatabase({
   savedWorkoutId = workoutA, found = true, saved = true,
   fatigue = "high", soreness = "none", workoutType = "intervals",
+  readings = {},
 } = {}) {
   const calls = [];
   const row = {
     id: "33333333-3333-4333-8333-333333333333", date: "2026-12-16",
     sleep_minutes: 450, energy: "normal", fatigue, soreness,
     workout_id: savedWorkoutId, created_at: "2026-12-16T00:00:00.000Z",
+    ...readings,
   };
   const steps = [
     { step_id: "warmup", duration_seconds: 600, distance_meters: null, repetitions: 1, recovery_seconds: null, rest_after_seconds: null },
@@ -103,6 +105,72 @@ async function save(method, database, overrides = {}) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...requestBody, ...overrides }),
   }));
+}
+
+const readingValues = { hrvMs: 48.5, hrvStatus: "balanced", hrvMetric: "rmssd", restingHrBpm: 52, measurementSource: "My watch" };
+const readingColumns = {
+  hrvMs: "hrv_ms", hrvStatus: "hrv_status", hrvMetric: "hrv_metric",
+  restingHrBpm: "resting_hr_bpm", measurementSource: "measurement_source",
+};
+const storedReadings = Object.fromEntries(Object.entries(readingColumns).map(([key, column]) => [column, readingValues[key]]));
+const nullReadings = Object.fromEntries(Object.keys(readingValues).map(key => [key, null]));
+
+for (const route of ["checkins", "daily-summary"]) {
+  test(`GET ${route} returns saved readings with consistent JSON names`, async () => {
+    const database = fakeDatabase({ readings: storedReadings });
+    const { GET } = loadHandler(`app/api/${route}/route.ts`, database.sql);
+    const response = await GET(new Request(`http://localhost/api/${route}?date=2026-12-16`));
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    for (const [key, value] of Object.entries(readingValues)) assert.equal(data.checkin[key], value);
+    const select = database.calls.find(call => call.query.includes("FROM daily_checkins"));
+    for (const column of Object.values(readingColumns)) assert.ok(select.query.includes(column));
+  });
+}
+
+for (const method of ["POST", "PATCH"]) {
+  test(`${method} returns saved readings rather than echoing submitted values`, async () => {
+    const database = fakeDatabase({ readings: storedReadings });
+    const response = await save(method, database, { ...readingValues, hrvMs: 60, measurementSource: "  Other watch  " });
+    assert.equal(response.status, method === "POST" ? 201 : 200);
+    const data = await response.json();
+    for (const [key, value] of Object.entries(readingValues)) assert.equal(data.checkin[key], value);
+    const write = database.calls[0];
+    const submitted = { ...readingValues, hrvMs: 60, measurementSource: "Other watch" };
+    if (method === "POST") {
+      const columns = write.query.match(/INSERT INTO daily_checkins \((.*?)\) VALUES/)[1].split(",").map(column => column.trim());
+      for (const [key, column] of Object.entries(readingColumns)) {
+        assert.equal(write.values[columns.indexOf(column)], submitted[key]);
+      }
+    } else {
+      for (const [key, column] of Object.entries(readingColumns)) {
+        const prefix = write.query.slice(0, write.query.indexOf(`${column} = CASE WHEN`));
+        const offset = (prefix.match(/\?/g) ?? []).length;
+        assert.deepEqual(write.values.slice(offset, offset + 2), [true, submitted[key]]);
+      }
+    }
+  });
+
+  test(`${method} serializes missing readings as explicit null and keeps the same assessment`, async () => {
+    const without = await (await save(method, fakeDatabase())).json();
+    const withReadings = await (await save(method, fakeDatabase({ readings: storedReadings }), readingValues)).json();
+    for (const key of Object.keys(nullReadings)) assert.equal(without.checkin[key], null);
+    assert.deepEqual(without.assessment, withReadings.assessment);
+  });
+}
+
+for (const [label, fields, provided] of [["omitted", {}, false], ["explicitly cleared", nullReadings, true]]) {
+  test(`PATCH sends preservation flags for ${label} readings`, async () => {
+    const database = fakeDatabase();
+    const response = await save("PATCH", database, fields);
+    assert.equal(response.status, 200);
+    const { query, values } = database.calls[0];
+    for (const column of Object.values(readingColumns)) {
+      const offset = (query.slice(0, query.indexOf(`${column} = CASE WHEN`)).match(/\?/g) ?? []).length;
+      assert.deepEqual(values.slice(offset, offset + 2), [provided, null]);
+      assert.ok(query.includes(`ELSE ${column} END`));
+    }
+  });
 }
 
 for (const method of ["POST", "PATCH"]) {

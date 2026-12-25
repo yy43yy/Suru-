@@ -16,6 +16,19 @@ const example = {
 };
 
 const invalidCases = [
+  ...[
+    ["zero HRV", { hrvMs: 0 }, "HRV must be a positive number in milliseconds or null."],
+    ["text HRV", { hrvMs: "48" }, "HRV must be a positive number in milliseconds or null."],
+    ["negative HRV", { hrvMs: -1 }, "HRV must be a positive number in milliseconds or null."],
+    ["unknown HRV status", { hrvStatus: "healthy" }, "HRV status must be balanced, unbalanced, low, poor, or null."],
+    ["unknown HRV method", { hrvMetric: "unknown" }, "HRV method must be rmssd, sdnn, or null."],
+    ["zero resting heart rate", { restingHrBpm: 0 }, "Resting heart rate must be a whole number between 1 and 32767 BPM or null."],
+    ["fractional resting heart rate", { restingHrBpm: 52.5 }, "Resting heart rate must be a whole number between 1 and 32767 BPM or null."],
+    ["text resting heart rate", { restingHrBpm: "52" }, "Resting heart rate must be a whole number between 1 and 32767 BPM or null."],
+    ["resting heart rate beyond storage capacity", { restingHrBpm: 32768 }, "Resting heart rate must be a whole number between 1 and 32767 BPM or null."],
+    ["overlong source", { measurementSource: "x".repeat(81) }, "Reading source must be text of up to 80 characters or null."],
+    ["non-text source", { measurementSource: 123 }, "Reading source must be text of up to 80 characters or null."],
+  ].map(([name, fields, error]) => ({ name: `rejects ${name}`, body: JSON.stringify({ ...example, ...fields }), error })),
   {
     name: "rejects malformed JSON",
     body: '{"date":',

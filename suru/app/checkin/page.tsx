@@ -4,9 +4,10 @@ import { useEffect,useState } from "react";
 import Link from "next/link";
 import WorkoutDetails from "../workouts/[id]/workout-details";
 import type { WorkoutAssessment } from "../lib/workout-assessment";
+import { validateCheckinReadings, type CheckinReadings } from "../lib/checkin-readings";
 import styles from "./checkin.module.css";
 
-type Checkin = {
+type Checkin = CheckinReadings & {
     date: string;
     sleepHours: number | null;
     energy: string;
@@ -36,6 +37,26 @@ const assessmentTitles: Record<WorkoutAssessment["decision"], string> = {
     rest: "Pause your planned run",
   };
 
+type ReadingFormValues = Record<keyof CheckinReadings, string>;
+
+const emptyReadings: ReadingFormValues = {
+  hrvMs: "", hrvStatus: "", hrvMetric: "", restingHrBpm: "", measurementSource: "",
+};
+
+function readingsToForm(checkin: CheckinReadings | null): ReadingFormValues {
+  return {
+    hrvMs: checkin?.hrvMs == null ? "" : String(checkin.hrvMs),
+    hrvStatus: checkin?.hrvStatus ?? "",
+    hrvMetric: checkin?.hrvMetric ?? "",
+    restingHrBpm: checkin?.restingHrBpm == null ? "" : String(checkin.restingHrBpm),
+    measurementSource: checkin?.measurementSource ?? "",
+  };
+}
+
+function optionalNumber(value: string): number | null {
+  return value.trim() === "" ? null : Number(value);
+}
+
 export default function CheckinPage() {
 
     const [message, setMessage] = useState("");
@@ -50,6 +71,7 @@ export default function CheckinPage() {
     const [energy, setEnergy] = useState("");
     const [fatigue, setFatigue] = useState("");
     const [soreness, setSoreness] = useState("");
+    const [readings, setReadings] = useState<ReadingFormValues>(emptyReadings);
 
     // This is for the workout selection in the check in page
 
@@ -74,6 +96,18 @@ export default function CheckinPage() {
 
         const formData = new FormData(event.currentTarget);
         const sleepValues = String(formData.get("sleepHours") ?? "").trim();
+
+        const readingInput = validateCheckinReadings({
+          hrvMs: optionalNumber(readings.hrvMs),
+          hrvStatus: readings.hrvStatus || null,
+          hrvMetric: readings.hrvMetric || null,
+          restingHrBpm: optionalNumber(readings.restingHrBpm),
+          measurementSource: readings.measurementSource,
+        });
+        if (!readingInput.ok) {
+          setMessage(readingInput.error);
+          return;
+        }
     
         setIsSaving(true);
         setMessage("");
@@ -91,6 +125,7 @@ export default function CheckinPage() {
                     fatigue: formData.get("fatigue"),
                     soreness: formData.get("soreness"),
                     workoutId: selectedWorkoutId || null,
+                    ...readingInput.values,
                 }),
         })
 
@@ -100,6 +135,7 @@ export default function CheckinPage() {
             throw new Error(data.error ?? "Unable to save the check-in.");
           }
           setExistingCheckin(data.checkin);
+          setReadings(readingsToForm(data.checkin));
           setAssessment(data.assessment ?? null);
           setSelectedWorkoutId(data.checkin.workoutId ?? "");
           setMessage(
@@ -146,6 +182,7 @@ export default function CheckinPage() {
                     setAssessment(data.assessment ?? null);
                   
                     setExistingCheckin(checkin);
+                    setReadings(readingsToForm(checkin));
                     setSleepHours(
                       checkin?.sleepHours == null ? "" : String(checkin.sleepHours)
                     );
@@ -229,7 +266,12 @@ const hasUnsavedChanges =
         energy !== existingCheckin.energy ||
         fatigue !== existingCheckin.fatigue ||
         soreness !== existingCheckin.soreness ||
-        selectedWorkoutId !== (existingCheckin.workoutId ?? "")
+        selectedWorkoutId !== (existingCheckin.workoutId ?? "") ||
+        optionalNumber(readings.hrvMs) !== (existingCheckin.hrvMs ?? null) ||
+        (readings.hrvStatus || null) !== (existingCheckin.hrvStatus ?? null) ||
+        (readings.hrvMetric || null) !== (existingCheckin.hrvMetric ?? null) ||
+        optionalNumber(readings.restingHrBpm) !== (existingCheckin.restingHrBpm ?? null) ||
+        (readings.measurementSource.trim() || null) !== (existingCheckin.measurementSource ?? null)
     );
     const assessmentReady = Boolean(
       date && !isLoading && !loadError && assessment && !isSaving && !hasUnsavedChanges
@@ -267,6 +309,7 @@ const hasUnsavedChanges =
                   setIsLoading(Boolean(event.target.value));
                   setRecentTraining(null);
                   setAssessment(null);
+                  setReadings(emptyReadings);
                 }}
                 disabled={isSaving}
                 required
@@ -363,6 +406,88 @@ const hasUnsavedChanges =
                     <option value="pain">Pain</option>
                   </select>
                 </div>
+              </fieldset>
+            </section>
+
+            <section className={styles.card} aria-labelledby="readings-heading">
+              <div className={styles.sectionHeading}>
+                <span className={styles.sectionNumber} aria-hidden="true">＋</span>
+                <div>
+                  <h2 id="readings-heading">Watch readings <span className={styles.optional}>Optional</span></h2>
+                  <p>Enter the readings shown by your watch or device.</p>
+                </div>
+              </div>
+
+              <fieldset className={styles.fields} disabled={!date || isLoading || isSaving || Boolean(loadError)}>
+                <legend className={styles.srOnly}>Manual HRV and resting heart-rate readings</legend>
+                <div className={styles.readingsGrid}>
+                  <div className={styles.readingField}>
+                    <label htmlFor="hrvMs">HRV</label>
+                    <div className={styles.readingInput}>
+                      <input
+                        id="hrvMs" name="hrvMs" type="number" inputMode="decimal"
+                        min="0" step="any" placeholder="e.g. 48.5"
+                        value={readings.hrvMs}
+                        onChange={(event) => setReadings(previous => ({ ...previous, hrvMs: event.target.value }))}
+                      />
+                      <span aria-hidden="true">ms</span>
+                    </div>
+                  </div>
+                  <div className={styles.readingField}>
+                    <label htmlFor="restingHrBpm">Resting heart rate</label>
+                    <div className={styles.readingInput}>
+                      <input
+                        id="restingHrBpm" name="restingHrBpm" type="number" inputMode="numeric"
+                        min="1" max="32767" step="1" placeholder="e.g. 52"
+                        value={readings.restingHrBpm}
+                        onChange={(event) => setReadings(previous => ({ ...previous, restingHrBpm: event.target.value }))}
+                      />
+                      <span aria-hidden="true">bpm</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className={styles.readingSource}>
+                  <label htmlFor="measurementSource">Device or source</label>
+                  <input
+                    id="measurementSource" name="measurementSource" type="text" maxLength={80}
+                    placeholder="e.g. Garmin Forerunner or Apple Watch"
+                    value={readings.measurementSource}
+                    onChange={(event) => setReadings(previous => ({ ...previous, measurementSource: event.target.value }))}
+                  />
+                </div>
+
+                <details className={styles.readingDetails}>
+                  <summary>HRV status and method</summary>
+                  <p className={styles.workoutHint}>Use your device’s labels. Leave these blank if they aren’t provided.</p>
+                  <div className={styles.readingsGrid}>
+                    <div className={styles.readingField}>
+                      <label htmlFor="hrvStatus">Watch-reported HRV status</label>
+                      <select
+                        id="hrvStatus" name="hrvStatus" value={readings.hrvStatus}
+                        onChange={(event) => setReadings(previous => ({ ...previous, hrvStatus: event.target.value }))}
+                      >
+                        <option value="">Not provided</option>
+                        <option value="balanced">Balanced</option>
+                        <option value="unbalanced">Unbalanced</option>
+                        <option value="low">Low</option>
+                        <option value="poor">Poor</option>
+                      </select>
+                    </div>
+                    <div className={styles.readingField}>
+                      <label htmlFor="hrvMetric">HRV method</label>
+                      <select
+                        id="hrvMetric" name="hrvMetric" value={readings.hrvMetric}
+                        onChange={(event) => setReadings(previous => ({ ...previous, hrvMetric: event.target.value }))}
+                      >
+                        <option value="">Not sure / not provided</option>
+                        <option value="rmssd">RMSSD</option>
+                        <option value="sdnn">SDNN</option>
+                      </select>
+                    </div>
+                  </div>
+                </details>
+                <p className={styles.workoutHint}>Saved for your personal history. HRV and resting heart rate do not change the workout assessment yet.</p>
               </fieldset>
             </section>
 
@@ -490,7 +615,7 @@ const hasUnsavedChanges =
                 {assessmentReady && assessment?.decision === "rest"
                   ? "Reported pain takes priority regardless of the intended workout."
                   : assessmentReady && existingCheckin?.workoutId
-                    ? "Uses energy, fatigue, soreness, and workout type. Sleep and recent mileage are shown for context."
+                    ? "Uses energy, fatigue, soreness, and workout type. Watch readings, sleep, and recent mileage are context only."
                     : "Your assessment will use your saved check-in and selected workout."}
               </p>
             </section>
@@ -531,6 +656,11 @@ const hasUnsavedChanges =
                   <dt>Energy</dt><dd>{existingCheckin.energy}</dd>
                   <dt>Fatigue</dt><dd>{existingCheckin.fatigue}</dd>
                   <dt>Soreness</dt><dd>{existingCheckin.soreness}</dd>
+                  <dt>HRV</dt><dd>{existingCheckin.hrvMs == null ? "Not recorded" : `${existingCheckin.hrvMs} ms`}</dd>
+                  <dt>Resting heart rate</dt><dd>{existingCheckin.restingHrBpm == null ? "Not recorded" : `${existingCheckin.restingHrBpm} bpm`}</dd>
+                  <dt>HRV status</dt><dd>{existingCheckin.hrvStatus ?? "Not provided"}</dd>
+                  <dt>HRV method</dt><dd>{existingCheckin.hrvMetric?.toUpperCase() ?? "Not provided"}</dd>
+                  <dt>Device / source</dt><dd>{existingCheckin.measurementSource ?? "Not provided"}</dd>
                 </dl>
               </details>
             )}

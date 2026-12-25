@@ -285,6 +285,39 @@ calculator, and condition rules with a mocked database. They check matching
 workout context in daily-summary, POST, and PATCH; cleared or missing workouts;
 and existing conflict/not-found responses. No server or real database is used.
 
+## Manual watch readings
+
+Daily check-in accepts optional HRV in milliseconds and resting heart rate in BPM.
+Expand "HRV status and method" to record a device-reported status and RMSSD/SDNN
+method when available. The optional source identifies the watch or app. Leave
+unknown values blank; Suru saves them as null rather than inventing defaults.
+
+Migration `app/db/migrations/007_add_checkin_readings.sql` adds five nullable
+columns without changing existing check-in values. Apply migrations in numeric
+order when setting up another database. Migration 007 has already been applied
+to the database configured for this development workspace.
+
+GET check-ins, daily-summary, POST, and PATCH expose `hrvMs`, `restingHrBpm`,
+`hrvStatus`, `hrvMetric`, and `measurementSource`. POST defaults missing readings
+to null. PATCH preserves an omitted reading; explicit null clears it. The form
+sends all five fields and restores the saved values when a date is selected.
+Sources are trimmed and limited to 80 characters. HRV must be positive and finite;
+resting heart rate must be a positive whole number within the SMALLINT storage
+limit. These checks validate data entry, not physiological reference ranges.
+
+These readings are recorded as context only. They do not affect keep/adjust/rest
+decisions yet; interpreting trends requires personal baseline logic and consistent
+measurement methods. Existing assessment rules remain unchanged.
+
+```powershell
+npm run test:readings
+npm run test:checkin-responses
+```
+
+These tests cover validation, JSON conversion, SQL parameters, omitted versus
+cleared readings, and consistent response fields without connecting to Neon.
+`npm run test:api` also checks invalid reading requests against a running server.
+
 ## Known follow-ups
 
 - The frontend still contains an unused localStorage-reading helper and old

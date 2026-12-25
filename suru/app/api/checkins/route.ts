@@ -2,14 +2,21 @@ import { neon } from "@neondatabase/serverless";
 import { connection } from "next/server";
 import { assessWorkout } from "@/app/lib/workout-assessment";
 import { loadWorkoutContext } from "@/app/lib/workout-context";
+import {
+  validateCheckinReadings,
+  checkinReadingsFromRow,
+  type CheckinReadings,
+  type ReadingFieldsProvided,
+} from "@/app/lib/checkin-readings";
 
-type CheckinInput = {
+type CheckinInput = CheckinReadings & {
   date: string;
   sleepMinutes: number | null;
   energy: string;
   fatigue: string;
   soreness: string;
   workoutId: string | null;
+  readingFieldsProvided: ReadingFieldsProvided;
 };
 
 type CheckinValidation =
@@ -78,6 +85,9 @@ function validateCheckin(body: unknown): CheckinValidation {
     };
   }
 
+  const readings = validateCheckinReadings(body as Record<string, unknown>);
+  if (!readings.ok) return { error: readings.error };
+
   return {
     data: {
       date,
@@ -86,6 +96,8 @@ function validateCheckin(body: unknown): CheckinValidation {
       fatigue,
       soreness,
       workoutId,
+      ...readings.values,
+      readingFieldsProvided: readings.provided,
     },
   };
 }
@@ -132,6 +144,11 @@ export async function GET(request: Request) {
                 fatigue,
                 soreness,
                 workout_id,
+                hrv_ms,
+                hrv_status,
+                hrv_metric,
+                resting_hr_bpm,
+                measurement_source,
                 created_at
             FROM daily_checkins
             WHERE checkin_date = ${date}::date
@@ -153,6 +170,7 @@ export async function GET(request: Request) {
                   fatigue: row.fatigue,
                   soreness: row.soreness,
                   workoutId: row.workout_id,
+                  ...checkinReadingsFromRow(row),
                   createdAt: row.created_at,
                 }
               : null,
@@ -189,7 +207,10 @@ export async function POST(request: Request) {
         );
     }
 
-    const { date, sleepMinutes, energy, fatigue, soreness, workoutId } = validation.data;
+    const {
+      date, sleepMinutes, energy, fatigue, soreness, workoutId,
+      hrvMs, hrvStatus, hrvMetric, restingHrBpm, measurementSource,
+    } = validation.data;
 
       const databaseUrl = process.env.DATABASE_URL;
 
@@ -213,7 +234,12 @@ export async function POST(request: Request) {
             energy,
             fatigue,
             soreness,
-            workout_id
+            workout_id,
+            hrv_ms,
+            hrv_status,
+            hrv_metric,
+            resting_hr_bpm,
+            measurement_source
         )
         VALUES (
             ${date}::date,
@@ -221,7 +247,12 @@ export async function POST(request: Request) {
             ${energy},
             ${fatigue},
             ${soreness},
-            ${workoutId}::uuid
+            ${workoutId}::uuid,
+            ${hrvMs},
+            ${hrvStatus},
+            ${hrvMetric},
+            ${restingHrBpm},
+            ${measurementSource}
         )
         ON CONFLICT (checkin_date) DO NOTHING
         RETURNING 
@@ -232,6 +263,11 @@ export async function POST(request: Request) {
         fatigue,
         soreness,
         workout_id,
+        hrv_ms,
+        hrv_status,
+        hrv_metric,
+        resting_hr_bpm,
+        measurement_source,
         created_at;
         `;
     
@@ -263,6 +299,7 @@ export async function POST(request: Request) {
                 fatigue: row.fatigue,
                 soreness: row.soreness,
                 workoutId: row.workout_id,
+                ...checkinReadingsFromRow(row),
                 createdAt: row.created_at,
               },
               assessment,
@@ -303,7 +340,10 @@ export async function PATCH(request: Request) {
         );
     }
 
-    const { date, sleepMinutes, energy, fatigue, soreness, workoutId } = validation.data;
+    const {
+      date, sleepMinutes, energy, fatigue, soreness, workoutId,
+      hrvMs, hrvStatus, hrvMetric, restingHrBpm, measurementSource, readingFieldsProvided,
+    } = validation.data;
 
       const databaseUrl = process.env.DATABASE_URL;
 
@@ -327,7 +367,12 @@ export async function PATCH(request: Request) {
                 energy = ${energy},
                 fatigue = ${fatigue},
                 soreness = ${soreness},
-                workout_id = ${workoutId}::uuid
+                workout_id = ${workoutId}::uuid,
+                hrv_ms = CASE WHEN ${readingFieldsProvided.hrvMs} THEN ${hrvMs}::double precision ELSE hrv_ms END,
+                hrv_status = CASE WHEN ${readingFieldsProvided.hrvStatus} THEN ${hrvStatus}::text ELSE hrv_status END,
+                hrv_metric = CASE WHEN ${readingFieldsProvided.hrvMetric} THEN ${hrvMetric}::text ELSE hrv_metric END,
+                resting_hr_bpm = CASE WHEN ${readingFieldsProvided.restingHrBpm} THEN ${restingHrBpm}::smallint ELSE resting_hr_bpm END,
+                measurement_source = CASE WHEN ${readingFieldsProvided.measurementSource} THEN ${measurementSource}::text ELSE measurement_source END
             WHERE checkin_date = ${date}::date
             RETURNING
                 id,
@@ -337,6 +382,11 @@ export async function PATCH(request: Request) {
                 fatigue,
                 soreness,
                 workout_id,
+                hrv_ms,
+                hrv_status,
+                hrv_metric,
+                resting_hr_bpm,
+                measurement_source,
                 created_at
             `;
     
@@ -368,6 +418,7 @@ export async function PATCH(request: Request) {
                 fatigue: row.fatigue,
                 soreness: row.soreness,
                 workoutId: row.workout_id,
+                ...checkinReadingsFromRow(row),
                 createdAt: row.created_at,
               },
               assessment,
