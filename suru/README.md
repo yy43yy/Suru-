@@ -229,7 +229,7 @@ Run the assessment tests without a server or database:
 npm run test:assessment
 ```
 
-Daily-summary, POST, and PATCH all call `assessWorkout(condition, plannedWorkout)`.
+Daily-summary, POST, PATCH, and chat all call `assessWorkout(condition, plannedWorkout)`.
 It computes a recommendation from the saved check-in and the current selected
 workout context. The original workout template is never rewritten by assessment.
 
@@ -242,6 +242,9 @@ Rules run in this order:
 | No selected workout, a missing workout, or no running steps | `workout_required` |
 | Low energy, high fatigue, or significant soreness | `adjust` |
 | Moderate fatigue with tempo, intervals, or long run | `adjust` |
+| Watch HRV status Low or Poor, with a valid workout | `adjust` |
+| Unbalanced HRV with tempo/intervals/long run, moderate fatigue, or another condition concern | `adjust` |
+| Balanced or missing HRV | Adds no HRV concern; other rules still apply |
 | No matching concern | `keep` (no adjustment suggested by these limited rules) |
 
 Explanations identify the intended workout and its prescribed running targets.
@@ -251,7 +254,10 @@ clinically validated threshold, and workout labels do not establish actual
 relative intensity for an individual runner. Sleep and recent mileage are shown
 as context; no universal distance or duration cutoff is inferred without a runner
 baseline. Automatic changes to pace, repetitions, distance, or duration are not
-implemented.
+implemented. The exact HRV matrix and its limits are documented in
+[workout assessment rules](docs/workout-assessment.md). Missing HRV stays unknown;
+Balanced never overrides symptoms. Unbalanced can be above or below a watch
+baseline, so it is not treated as synonymous with Low.
 
 The [NHS running-injury guidance](https://www.nhs.uk/live-well/exercise/knee-pain-and-other-running-injuries/)
 informs pain handling. The [HSS recovery overview](https://news.hss.edu/rest-days-are-good-active-recovery-days-can-be-better/)
@@ -287,10 +293,10 @@ and existing conflict/not-found responses. No server or real database is used.
 
 ## Manual watch readings
 
-Daily check-in accepts optional HRV in milliseconds and resting heart rate in BPM.
-Expand "HRV status and method" to record a device-reported status and RMSSD/SDNN
-method when available. The optional source identifies the watch or app. Leave
-unknown values blank; Suru saves them as null rather than inventing defaults.
+Daily check-in makes optional watch-reported HRV status the primary HRV input.
+Raw HRV in milliseconds, RMSSD/SDNN method, and device/source are under
+"Additional watch details". Resting heart rate remains an optional BPM input.
+Leave unknown values blank; Suru saves them as null rather than inventing defaults.
 
 Migration `app/db/migrations/007_add_checkin_readings.sql` adds five nullable
 columns without changing existing check-in values. Apply migrations in numeric
@@ -305,21 +311,35 @@ Sources are trimmed and limited to 80 characters. HRV must be positive and finit
 resting heart rate must be a positive whole number within the SMALLINT storage
 limit. These checks validate data entry, not physiological reference ranges.
 
-These readings are recorded as context only. They do not affect keep/adjust/rest
-decisions yet; interpreting trends requires personal baseline logic and consistent
-measurement methods. Existing assessment rules remain unchanged.
+Watch-reported HRV status participates in the shared keep/adjust/rest assessment.
+Low/Poor prompts adjustment, while Unbalanced is reviewed alongside the planned
+workout type and condition concerns. HRV alone never triggers rest; pain keeps
+priority. Balanced adds no HRV concern, and missing status is not assumed balanced.
+Raw HRV, resting heart rate, method, and device/source remain context only; Suru
+does not calculate a personal baseline or interpret those numeric values.
+The chatbot receives the saved status and the same backend assessment, with its
+existing 80-output-token cap. No extra AI requests are introduced.
 
 ```powershell
 npm run test:readings
 npm run test:checkin-responses
+npm run test:hrv
 ```
 
 These tests cover validation, JSON conversion, SQL parameters, omitted versus
-cleared readings, and consistent response fields without connecting to Neon.
+cleared readings, assessment priority, and matching POST/PATCH/daily-summary/chat
+results without connecting to Neon. Chat integration tests mock OpenAI and assert
+the status, assessment, history, and token settings passed to the model; they do
+not evaluate or guarantee the model’s generated advice.
 `npm run test:api` also checks invalid reading requests against a running server.
 
 ## Known follow-ups
 
+- [x] Make watch-reported HRV status prominent, move raw HRV/method/source to
+  optional details, and integrate the documented HRV rules into check-in,
+  POST/PATCH, daily-summary, and chat. Test unknown/cleared status and priorities.
+- [ ] Personal HRV/resting-HR baselines and validated longitudinal readiness logic.
+  Do not infer readiness from universal raw-HRV or resting-HR cutoffs.
 - The frontend still contains an unused localStorage-reading helper and old
   lint-suppression comments. Active loading and saving use the database API.
 - Run-list pagination, edit/delete APIs, request/response schema tests, and

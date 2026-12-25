@@ -10,8 +10,10 @@ export default function HeaderNav() {
     <>
       {[
         { href: "/", label: "Training log" },
+        { href: "/calendar", label: "Calendar" },
         { href: "/checkin", label: "Daily check-in" },
         { href: "/workouts", label: "Workouts" },
+        { href: "/chat", label: "Chat" },
       ].map(({ href, label }) => (
         <Link
           key={href}

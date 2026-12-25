@@ -1,4 +1,5 @@
 import type { WorkoutContext } from "./workout-context";
+import type { HrvStatus } from "./checkin-readings";
 
 export type WorkoutAssessment ={
     decision:
@@ -13,7 +14,8 @@ export type WorkoutAssessment ={
 export type CheckinCondition ={
     energy: "low" | "normal" | "high";
     fatigue: "low" | "moderate" | "high";
-    soreness: "none" | "mild" | "significant" | "pain"; 
+    soreness: "none" | "mild" | "significant" | "pain";
+    hrvStatus?: HrvStatus | null;
 }
 
 function missingInput(
@@ -135,6 +137,33 @@ export function assessWorkout(
         reasons.push(`You reported moderate fatigue before a workout labelled ${type}`);
     }
 
+    // Watch-reported categories are inputs, not inferred from raw HRV or RHR.
+    // These conservative product rules do not establish physiological readiness.
+    const hrvStatus = condition.hrvStatus ?? null;
+    if (hrvStatus === "low" || hrvStatus === "poor") {
+        reasons.push(`Your watch-reported HRV status is ${hrvStatus}`);
+    } else if (
+        hrvStatus === "unbalanced" &&
+        (needsExtraReview || condition.fatigue === "moderate" || reasons.length > 0)
+    ) {
+        reasons.push(needsExtraReview
+            ? `Your watch reports unbalanced HRV before a workout labelled ${type}`
+            : condition.fatigue === "moderate"
+            ? "Your watch reports unbalanced HRV alongside reported moderate fatigue"
+            : "Your watch reports unbalanced HRV alongside other condition concerns");
+    }
+
+    let hrvNote = "";
+    if (hrvStatus === null) {
+        hrvNote = " No HRV status was provided; it was not assessed.";
+    } else if (hrvStatus === "balanced") {
+        hrvNote = " Your watch reports balanced HRV; this does not override other condition concerns.";
+    } else if (hrvStatus === "unbalanced") {
+        hrvNote = reasons.length === 0
+            ? " Your watch reports unbalanced HRV. For this workout and reported condition, these rules suggest no adjustment from HRV alone. Unbalanced does not necessarily mean low HRV."
+            : " Unbalanced HRV does not necessarily mean low HRV.";
+    }
+
     const description = describeWorkout(workout);
 
     if (reasons.length > 0) {
@@ -143,12 +172,12 @@ export function assessWorkout(
             : "Consider shortening the session, keeping the effort easy, or resting.";
         return {
             decision: "adjust",
-            explanation: `${reasons.join(". ")}. ${description} ${suggestion}`,
+            explanation: `${reasons.join(". ")}. ${description} ${suggestion}${hrvNote}`,
         };
     }
 
     return {
         decision: "keep",
-        explanation: `${description} No adjustment is suggested from your reported energy, fatigue, soreness, and this workout type.`,
+        explanation: `${description} No adjustment is suggested from your reported energy, fatigue, soreness, HRV status when available, and this workout type.${hrvNote}`,
     };
 }

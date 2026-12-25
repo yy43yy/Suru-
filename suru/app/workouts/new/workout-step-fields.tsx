@@ -63,27 +63,16 @@ export default function WorkoutStepFields({
   const prefix = `steps.${stepId}`;
 
   return (
-    <fieldset className={styles.step}>
-      <legend className={styles.stepLegend}>
-        <span className={styles.stepNumber} aria-hidden="true">
-          {String(stepNumber).padStart(2, "0")}
-        </span>
-        Step {stepNumber}
-      </legend>
-
-      <div className={styles.stepBody}>
-        <div className={styles.stepToolbar}>
-          <button
-            type="button"
-            className={styles.removeButton}
-            onClick={onRemove}
-            disabled={!canRemove}
-            aria-label={`Remove step ${stepNumber}`}
-          >
-            <span aria-hidden="true">×</span> Remove
-          </button>
+    <fieldset className={styles.step} id={`workout-step-${stepId}`}>
+      <legend className={styles.srOnly}>Step {stepNumber}</legend>
+      <div className={styles.stepHeader}>
+        <div className={styles.stepIdentity}>
+          <span className={styles.stepNumber} aria-hidden="true">{String(stepNumber).padStart(2, "0")}</span>
+          <div><span className={styles.blockLabel}>RUNNING BLOCK</span><h3>Step {stepNumber}</h3></div>
         </div>
-
+        <button type="button" className={styles.removeButton} onClick={onRemove} disabled={!canRemove} aria-label={`Remove step ${stepNumber}`}><span aria-hidden="true">×</span> Remove</button>
+      </div>
+      <div className={styles.stepBody}>
         <div className={styles.targetRow}>
           <p className={styles.field}>
             <label htmlFor={`step-${stepId}-targetType`}>Run by</label>

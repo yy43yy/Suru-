@@ -38,8 +38,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <nav className="site-nav" aria-label="Main navigation">
               <Suspense fallback={<>
                 <Link href="/">Training log</Link>
+                <Link href="/calendar">Calendar</Link>
                 <Link href="/checkin">Daily check-in</Link>
                 <Link href="/workouts">Workouts</Link>
+                <Link href="/chat">Chat</Link>
               </>}>
                 <HeaderNav />
               </Suspense>

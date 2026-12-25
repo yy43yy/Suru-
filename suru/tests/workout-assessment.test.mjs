@@ -251,3 +251,82 @@ test("the combined assessment does not alter the condition or original workout",
   assessWorkout(condition, workout);
   assert.deepEqual({ condition, workout }, before);
 });
+
+
+// Product decision table: normal condition, indexed by workout type below.
+const hrvWorkoutTypes = ["recovery", "easy", "tempo", "intervals", "long_run"];
+const hrvDecisionTable = {
+  unknown: ["keep", "keep", "keep", "keep", "keep"],
+  balanced: ["keep", "keep", "keep", "keep", "keep"],
+  unbalanced: ["keep", "keep", "adjust", "adjust", "adjust"],
+  low: ["adjust", "adjust", "adjust", "adjust", "adjust"],
+  poor: ["adjust", "adjust", "adjust", "adjust", "adjust"],
+};
+
+for (const [status, decisions] of Object.entries(hrvDecisionTable)) {
+  for (const [index, type] of hrvWorkoutTypes.entries()) {
+    test(`${status} watch HRV with normal condition and ${type} follows the product matrix`, () => {
+      const result = assessWorkout({ ...normalCondition, hrvStatus: status === "unknown" ? null : status }, plannedWorkout(type));
+      assert.equal(result.decision, decisions[index]);
+      if (status === "unknown") {
+        assert.match(result.explanation, /No HRV status was provided/);
+        assert.doesNotMatch(result.explanation, /reports balanced/);
+      } else {
+        assert.ok(result.explanation.includes(status));
+      }
+      assert.doesNotMatch(result.explanation, /medically cleared|guaranteed ready|safe to run/i);
+    });
+  }
+}
+
+for (const type of hrvWorkoutTypes) {
+  test(`unbalanced HRV and moderate fatigue together prompt review of ${type}`, () => {
+    const result = assessWorkout({ ...normalCondition, fatigue: "moderate", hrvStatus: "unbalanced" }, plannedWorkout(type));
+    assert.equal(result.decision, "adjust");
+    assert.match(result.explanation, /unbalanced HRV/);
+    assert.match(result.explanation, /does not necessarily mean low HRV/);
+  });
+  for (const [label, fields] of [["low energy", { energy: "low" }], ["high fatigue", { fatigue: "high" }], ["significant soreness", { soreness: "significant" }]]) {
+    test(`balanced HRV does not override ${label} before ${type}`, () => {
+      const result = assessWorkout({ ...normalCondition, ...fields, hrvStatus: "balanced" }, plannedWorkout(type));
+      assert.equal(result.decision, "adjust");
+      assert.ok(result.explanation.includes(label));
+      assert.match(result.explanation, /does not override/);
+    });
+  }
+}
+
+for (const hrvStatus of [undefined, null, "balanced", "unbalanced", "low", "poor"]) {
+  for (const workout of [null, ...hrvWorkoutTypes.map(type => plannedWorkout(type))]) {
+    test(`pain remains rest with ${hrvStatus ?? "unknown"} HRV and ${workout?.workoutType ?? "no workout"}`, () => {
+      const result = assessWorkout({ ...normalCondition, soreness: "pain", hrvStatus }, workout);
+      assert.equal(result.decision, "rest");
+      assert.match(result.explanation, /reported pain/i);
+    });
+  }
+  test(`${hrvStatus ?? "unknown"} HRV does not bypass the workout requirement`, () => {
+    assert.equal(assessWorkout({ ...normalCondition, hrvStatus }, null).decision, "workout_required");
+  });
+}
+
+test("poor HRV cannot assess an empty workout", () => {
+  assert.equal(assessWorkout({ ...normalCondition, hrvStatus: "poor" }, plannedWorkout("easy", {
+    summary: { stepCount: 0, distanceBasedMeters: 0, timeBasedSeconds: 0, recoverySeconds: 0, restAfterSeconds: 0 },
+  })).decision, "workout_required");
+});
+
+test("raw watch values never supply a missing status or a personal baseline", () => {
+  const baseline = assessWorkout({ ...normalCondition, hrvStatus: null }, plannedWorkout());
+  const readings = assessWorkout({ ...normalCondition, hrvStatus: null, hrvMs: 0.1, restingHrBpm: 200 }, plannedWorkout());
+  assert.deepEqual(readings, baseline);
+});
+
+test("HRV assessment leaves saved condition and workout unchanged", () => {
+  const condition = Object.freeze({ ...normalCondition, fatigue: "moderate", hrvStatus: "unbalanced" });
+  const workout = plannedWorkout("easy");
+  Object.freeze(workout.summary);
+  Object.freeze(workout);
+  const before = structuredClone({ condition, workout });
+  assessWorkout(condition, workout);
+  assert.deepEqual({ condition, workout }, before);
+});

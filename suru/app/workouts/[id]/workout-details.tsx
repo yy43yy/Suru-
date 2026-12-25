@@ -3,13 +3,16 @@
 import { useEffect, useState } from "react";
 import type { WorkoutSummary } from "@/app/lib/workout-summary";
 import styles from "./workout-details.module.css";
+import { formatDuration, formatPace } from "../workout-display";
+import WorkoutDetailView, { WorkoutDetailLoading, WorkoutDetailError } from "./workout-detail-view";
 
-type Workout = {
+export type Workout = {
     id: string;
     name:string;
     workoutType: string;
     steps: WorkoutStep[];
     summary: WorkoutSummary;
+    createdAt?: string;
 };
 
 type WorkoutStep = {
@@ -24,40 +27,24 @@ type WorkoutStep = {
   };
 
 
-function formatPace(secondsPerKm:number):string {
-    const minutes = Math.floor(secondsPerKm / 60);
-    const seconds = secondsPerKm % 60;
-
-    return `${minutes}:${seconds.toString().padStart(2,"0")} min/km`;
-  }
-
-
-  function formatDuration(totalSeconds: number): string {
-    const hours = Math.floor(totalSeconds / 3600);
-    const minutes = Math.floor((totalSeconds % 3600) / 60);
-    const seconds = totalSeconds % 60;
-  
-    const parts: string[] = [];
-  
-    if (hours > 0) parts.push(`${hours} hr`);
-    if (minutes > 0) parts.push(`${minutes} min`);
-    if (seconds > 0) parts.push(`${seconds} sec`);
-  
-    return parts.join(" ") || "0 sec";
-  }
-export default function WorkoutDetails({ id }: { id: string } ) {
+export default function WorkoutDetails({ id, variant = "compact" }: { id: string; variant?: "compact" | "page" }) {
 
     const [workout, setWorkout] = useState<Workout | null>(null);
     const [isLoading,setIsLoading] = useState(true);
     const [error,setError] = useState("");
+    const [reload, setReload] = useState(0);
 
     useEffect(() => {
         let active = true;
-        
+        const controller = new AbortController();
+
         async function loadWorkout(){
+            setIsLoading(true);
+            setError("");
             try{
                 const response = await fetch(
-                    `/api/workouts/${encodeURIComponent(id)}`
+                    `/api/workouts/${encodeURIComponent(id)}`,
+                    { signal: controller.signal }
                   );
 
                 const data = await response.json();
@@ -85,20 +72,26 @@ export default function WorkoutDetails({ id }: { id: string } ) {
         loadWorkout();
         return () => {
             active = false;
+            controller.abort();
         };
-    },[id]);
+    },[id, reload]);
 
     if(isLoading){
+        if (variant === "page") return <WorkoutDetailLoading />;
         return <p>Loading workout...</p>;
     }
 
     if(error){
+        if (variant === "page") return <WorkoutDetailError message={error} onRetry={() => setReload(value => value + 1)} />;
         return <p role="alert">Error: {error}</p>;
     }
 
     if(!workout){
+        if (variant === "page") return <WorkoutDetailError message="Workout not found." onRetry={() => setReload(value => value + 1)} />;
         return <p>Workout not found.</p>;
     }
+
+    if (variant === "page") return <WorkoutDetailView workout={workout} />;
 
     return(
         <section>
@@ -189,6 +182,6 @@ export default function WorkoutDetails({ id }: { id: string } ) {
             ))}
     </ol>
         </section>
-        
+
     )
-}   
+}

@@ -286,6 +286,7 @@ export async function POST(request: Request) {
             energy: row.energy,
             fatigue: row.fatigue,
             soreness: row.soreness,
+            hrvStatus: row.hrv_status ?? null,
         }, plannedWorkout);
 
         return Response.json(
@@ -405,6 +406,7 @@ export async function PATCH(request: Request) {
             energy: row.energy,
             fatigue: row.fatigue,
             soreness: row.soreness,
+            hrvStatus: row.hrv_status ?? null,
         }, plannedWorkout);
 
         return Response.json(

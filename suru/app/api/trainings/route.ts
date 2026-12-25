@@ -1,11 +1,20 @@
 import { neon } from "@neondatabase/serverless";
 import { connection } from "next/server";
+import { isValidDate } from "@/app/lib/date-validation";
 
 
-
-export async function GET(){
+export async function GET(request: Request){
     await connection();
 
+    const url = new URL(request.url);
+  const date = url.searchParams.get("date");
+
+if (date !== null && !isValidDate(date)) {
+  return Response.json(
+    { error: "Provide a valid date in YYYY-MM-DD format." },
+    { status: 400 }
+  );
+}
     const databaseUrl = process.env.DATABASE_URL;
 
     if (!databaseUrl) {
@@ -19,18 +28,21 @@ export async function GET(){
         const sql = neon(databaseUrl);
 
         const rows = await sql`
-        SELECT 
-          id,
-          training_date::text AS date,
-          distance_meters,
-          duration_seconds,
-          effort,
-          created_at
-        FROM training_sessions
-        ORDER BY training_date DESC, created_at DESC, id DESC
-        LIMIT 100
-        `;
-
+    SELECT
+      id,
+      training_date::text AS date,
+      distance_meters,
+      duration_seconds,
+      effort,
+      created_at
+    FROM training_sessions
+    WHERE (
+      ${date}::date IS NULL
+      OR training_date = ${date}::date
+    )
+    ORDER BY training_date DESC, created_at DESC, id DESC
+    LIMIT ${date === null ? 100 : null}
+  `;
         const trainings = rows.map((row)=>({
             id: row.id,
             date: row.date,

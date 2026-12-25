@@ -12,11 +12,13 @@
     "test:summary": "node --test tests/workout-summary.test.mjs",
     "test:checkin-responses": "node --test tests/checkin-responses.test.mjs",
     "test:readings": "node --test tests/checkin-readings.test.mjs",
+    "test:hrv": "node --test tests/hrv-integration.test.mjs",
     "test:api": "node --test tests/trainings-api.test.mjs tests/checkins-api.test.mjs tests/workouts-api.test.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
     "next": "16.5.1",
+    "openai": "^7.82.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

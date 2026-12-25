@@ -1,6 +1,17 @@
 export type HrvStatus = "balanced" | "unbalanced" | "low" | "poor";
 export type HrvMetric = "rmssd" | "sdnn";
 
+export const HRV_STATUS_LABELS: Record<HrvStatus, string> = {
+  balanced: "Balanced",
+  unbalanced: "Unbalanced",
+  low: "Low",
+  poor: "Poor",
+};
+
+export function formatHrvStatus(status: HrvStatus | null | undefined): string {
+  return status == null ? "Not provided" : HRV_STATUS_LABELS[status];
+}
+
 export type CheckinReadings = {
   hrvMs: number | null;
   hrvStatus: HrvStatus | null;

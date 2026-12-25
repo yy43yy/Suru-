@@ -4,7 +4,7 @@ import { useEffect,useState } from "react";
 import Link from "next/link";
 import WorkoutDetails from "../workouts/[id]/workout-details";
 import type { WorkoutAssessment } from "../lib/workout-assessment";
-import { validateCheckinReadings, type CheckinReadings } from "../lib/checkin-readings";
+import { validateCheckinReadings, formatHrvStatus, HRV_STATUS_LABELS, type CheckinReadings } from "../lib/checkin-readings";
 import styles from "./checkin.module.css";
 
 type Checkin = CheckinReadings & {
@@ -413,32 +413,32 @@ const hasUnsavedChanges =
               <div className={styles.sectionHeading}>
                 <span className={styles.sectionNumber} aria-hidden="true">＋</span>
                 <div>
-                  <h2 id="readings-heading">Watch readings <span className={styles.optional}>Optional</span></h2>
-                  <p>Enter the readings shown by your watch or device.</p>
+                  <h2 id="readings-heading">HRV & watch readings <span className={styles.optional}>Optional</span></h2>
+                  <p>Use the status shown by your watch. Leave it blank if it isn’t available.</p>
                 </div>
               </div>
 
               <fieldset className={styles.fields} disabled={!date || isLoading || isSaving || Boolean(loadError)}>
-                <legend className={styles.srOnly}>Manual HRV and resting heart-rate readings</legend>
+                <legend className={styles.srOnly}>Watch-reported HRV status and optional readings</legend>
                 <div className={styles.readingsGrid}>
-                  <div className={styles.readingField}>
-                    <label htmlFor="hrvMs">HRV</label>
-                    <div className={styles.readingInput}>
-                      <input
-                        id="hrvMs" name="hrvMs" type="number" inputMode="decimal"
-                        min="0" step="any" placeholder="e.g. 48.5"
-                        value={readings.hrvMs}
-                        onChange={(event) => setReadings(previous => ({ ...previous, hrvMs: event.target.value }))}
-                      />
-                      <span aria-hidden="true">ms</span>
-                    </div>
+                  <div className={`${styles.readingField} ${styles.hrvStatusField}`}>
+                    <label htmlFor="hrvStatus">Watch-reported HRV status</label>
+                    <select
+                      id="hrvStatus" name="hrvStatus" value={readings.hrvStatus}
+                      aria-describedby="hrv-assessment-hint"
+                      onChange={(event) => setReadings(previous => ({ ...previous, hrvStatus: event.target.value }))}
+                    >
+                      <option value="">Not provided</option>
+                      {Object.entries(HRV_STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    </select>
                   </div>
                   <div className={styles.readingField}>
-                    <label htmlFor="restingHrBpm">Resting heart rate</label>
+                    <label htmlFor="restingHrBpm">Resting heart rate (bpm)</label>
                     <div className={styles.readingInput}>
                       <input
                         id="restingHrBpm" name="restingHrBpm" type="number" inputMode="numeric"
                         min="1" max="32767" step="1" placeholder="e.g. 52"
+                        aria-describedby="watch-values-note"
                         value={readings.restingHrBpm}
                         onChange={(event) => setReadings(previous => ({ ...previous, restingHrBpm: event.target.value }))}
                       />
@@ -446,33 +446,23 @@ const hasUnsavedChanges =
                     </div>
                   </div>
                 </div>
-
-                <div className={styles.readingSource}>
-                  <label htmlFor="measurementSource">Device or source</label>
-                  <input
-                    id="measurementSource" name="measurementSource" type="text" maxLength={80}
-                    placeholder="e.g. Garmin Forerunner or Apple Watch"
-                    value={readings.measurementSource}
-                    onChange={(event) => setReadings(previous => ({ ...previous, measurementSource: event.target.value }))}
-                  />
-                </div>
+                <p id="hrv-assessment-hint" className={styles.workoutHint}>Your saved HRV status is considered with how you feel and the workout you choose. A missing status stays unknown.</p>
 
                 <details className={styles.readingDetails}>
-                  <summary>HRV status and method</summary>
-                  <p className={styles.workoutHint}>Use your device’s labels. Leave these blank if they aren’t provided.</p>
+                  <summary>Additional watch details</summary>
+                  <p className={styles.workoutHint}>Optional numbers and source information for your history. Leave anything you don’t know blank.</p>
                   <div className={styles.readingsGrid}>
                     <div className={styles.readingField}>
-                      <label htmlFor="hrvStatus">Watch-reported HRV status</label>
-                      <select
-                        id="hrvStatus" name="hrvStatus" value={readings.hrvStatus}
-                        onChange={(event) => setReadings(previous => ({ ...previous, hrvStatus: event.target.value }))}
-                      >
-                        <option value="">Not provided</option>
-                        <option value="balanced">Balanced</option>
-                        <option value="unbalanced">Unbalanced</option>
-                        <option value="low">Low</option>
-                        <option value="poor">Poor</option>
-                      </select>
+                      <label htmlFor="hrvMs">HRV value (ms)</label>
+                      <div className={styles.readingInput}>
+                        <input
+                          id="hrvMs" name="hrvMs" type="number" inputMode="decimal"
+                          min="0" step="any" placeholder="e.g. 48.5"
+                          value={readings.hrvMs}
+                          onChange={(event) => setReadings(previous => ({ ...previous, hrvMs: event.target.value }))}
+                        />
+                        <span aria-hidden="true">ms</span>
+                      </div>
                     </div>
                     <div className={styles.readingField}>
                       <label htmlFor="hrvMetric">HRV method</label>
@@ -480,14 +470,23 @@ const hasUnsavedChanges =
                         id="hrvMetric" name="hrvMetric" value={readings.hrvMetric}
                         onChange={(event) => setReadings(previous => ({ ...previous, hrvMetric: event.target.value }))}
                       >
-                        <option value="">Not sure / not provided</option>
+                        <option value="">Not provided</option>
                         <option value="rmssd">RMSSD</option>
                         <option value="sdnn">SDNN</option>
                       </select>
                     </div>
                   </div>
+                  <div className={styles.readingSource}>
+                    <label htmlFor="measurementSource">Device or source</label>
+                    <input
+                      id="measurementSource" name="measurementSource" type="text" maxLength={80}
+                      placeholder="e.g. Garmin Forerunner or Apple Watch"
+                      value={readings.measurementSource}
+                      onChange={(event) => setReadings(previous => ({ ...previous, measurementSource: event.target.value }))}
+                    />
+                  </div>
                 </details>
-                <p className={styles.workoutHint}>Saved for your personal history. HRV and resting heart rate do not change the workout assessment yet.</p>
+                <p id="watch-values-note" className={styles.workoutHint}>Raw HRV and resting heart rate are saved as context. Suru doesn’t score those numbers or calculate a personal baseline yet.</p>
               </fieldset>
             </section>
 
@@ -611,11 +610,18 @@ const hasUnsavedChanges =
                 </>
               )}
 
+              {assessmentReady && existingCheckin && (
+                <div className={styles.hrvAssessment}>
+                  <span>Watch-reported HRV</span>
+                  <strong data-hrv-status={existingCheckin.hrvStatus ?? "unknown"}>{formatHrvStatus(existingCheckin.hrvStatus)}</strong>
+                </div>
+              )}
+
               <p className={styles.assessmentNote}>
                 {assessmentReady && assessment?.decision === "rest"
                   ? "Reported pain takes priority regardless of the intended workout."
                   : assessmentReady && existingCheckin?.workoutId
-                    ? "Uses energy, fatigue, soreness, and workout type. Watch readings, sleep, and recent mileage are context only."
+                    ? "Uses saved energy, fatigue, soreness, HRV status when provided, and workout type. Raw HRV, resting heart rate, sleep, and recent mileage are context only. These are initial product rules."
                     : "Your assessment will use your saved check-in and selected workout."}
               </p>
             </section>
@@ -658,7 +664,7 @@ const hasUnsavedChanges =
                   <dt>Soreness</dt><dd>{existingCheckin.soreness}</dd>
                   <dt>HRV</dt><dd>{existingCheckin.hrvMs == null ? "Not recorded" : `${existingCheckin.hrvMs} ms`}</dd>
                   <dt>Resting heart rate</dt><dd>{existingCheckin.restingHrBpm == null ? "Not recorded" : `${existingCheckin.restingHrBpm} bpm`}</dd>
-                  <dt>HRV status</dt><dd>{existingCheckin.hrvStatus ?? "Not provided"}</dd>
+                  <dt>HRV status</dt><dd>{formatHrvStatus(existingCheckin.hrvStatus)}</dd>
                   <dt>HRV method</dt><dd>{existingCheckin.hrvMetric?.toUpperCase() ?? "Not provided"}</dd>
                   <dt>Device / source</dt><dd>{existingCheckin.measurementSource ?? "Not provided"}</dd>
                 </dl>

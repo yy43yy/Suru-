@@ -1,11 +1,6 @@
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { dirname, resolve, extname } from "node:path";
-import ts from "typescript";
-
-const appRoot = fileURLToPath(new URL("../", import.meta.url));
+import { loadHandler } from "./helpers/load-handler.mjs";
 let previousDatabaseUrl;
 
 before(() => {
@@ -18,37 +13,6 @@ after(() => {
   else process.env.DATABASE_URL = previousDatabaseUrl;
 });
 
-// Execute the real handlers and local helpers with a fake database boundary.
-// Unrecognized imports fail closed so these tests cannot connect to Neon.
-function loadHandler(relativePath, sql) {
-  const cache = new Map();
-
-  function load(filename) {
-    if (cache.has(filename)) return cache.get(filename).exports;
-    const loadedModule = { exports: {} };
-    cache.set(filename, loadedModule);
-    const { outputText } = ts.transpileModule(readFileSync(filename, "utf8"), {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-    });
-
-    function localRequire(specifier) {
-      if (specifier === "@neondatabase/serverless") return { neon: () => sql };
-      if (specifier === "next/server") return { connection: async () => {} };
-      if (specifier.startsWith("@/") || specifier.startsWith(".")) {
-        const target = specifier.startsWith("@/")
-          ? resolve(appRoot, specifier.slice(2))
-          : resolve(dirname(filename), specifier);
-        return load(extname(target) ? target : `${target}.ts`);
-      }
-      throw new Error(`Unexpected dependency in isolated handler test: ${specifier}`);
-    }
-
-    new Function("exports", "require", "module", outputText)(loadedModule.exports, localRequire, loadedModule);
-    return loadedModule.exports;
-  }
-
-  return load(resolve(appRoot, relativePath));
-}
 
 const workoutA = "11111111-1111-4111-8111-111111111111";
 const workoutB = "22222222-2222-4222-8222-222222222222";
@@ -151,9 +115,9 @@ for (const method of ["POST", "PATCH"]) {
     }
   });
 
-  test(`${method} serializes missing readings as explicit null and keeps the same assessment`, async () => {
+  test(`${method} serializes missing readings as null and does not score raw HRV or resting HR`, async () => {
     const without = await (await save(method, fakeDatabase())).json();
-    const withReadings = await (await save(method, fakeDatabase({ readings: storedReadings }), readingValues)).json();
+    const withReadings = await (await save(method, fakeDatabase({ readings: { ...storedReadings, hrv_status: null } }), { ...readingValues, hrvStatus: null })).json();
     for (const key of Object.keys(nullReadings)) assert.equal(without.checkin[key], null);
     assert.deepEqual(without.assessment, withReadings.assessment);
   });
