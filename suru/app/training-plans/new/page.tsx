@@ -1,0 +1,242 @@
+"use client";
+
+import { useState } from "react";
+import type { Weekday } from "@/app/lib/training-plan-input";
+import styles from "./training-plan-form.module.css";
+
+const weekdayOptions: { value: Weekday; label: string }[] = [
+  { value: "mon", label: "Monday" },
+  { value: "tue", label: "Tuesday" },
+  { value: "wed", label: "Wednesday" },
+  { value: "thu", label: "Thursday" },
+  { value: "fri", label: "Friday" },
+  { value: "sat", label: "Saturday" },
+  { value: "sun", label: "Sunday" },
+];
+
+export default function NewTrainingPlanPage() {
+  const [weeklyDistanceKm, setWeeklyDistanceKm] = useState("");
+  const [runningDaysPerWeek, setRunningDaysPerWeek] = useState("");
+
+  const [fiveKmMinutes, setFiveKmMinutes] = useState("");
+  const [fiveKmSeconds, setFiveKmSeconds] = useState("");
+  const [fiveKmAchievedOn, setFiveKmAchievedOn] = useState("");
+
+  const [tenKmMinutes, setTenKmMinutes] = useState("");
+  const [tenKmSeconds, setTenKmSeconds] = useState("");
+  const [tenKmAchievedOn, setTenKmAchievedOn] = useState("");
+
+  const [goalType, setGoalType] = useState<"finish" | "time">("finish");
+  const [targetDate, setTargetDate] = useState("");
+  const [targetMinutes, setTargetMinutes] = useState("");
+  const [targetSeconds, setTargetSeconds] = useState("");
+
+  const [availableDays, setAvailableDays] = useState<Weekday[]>([]);
+  const [preferredLongRunDay, setPreferredLongRunDay] =
+    useState<Weekday | "">("");
+  function handleWeekdayChange(day: Weekday, checked: boolean) {
+    setAvailableDays((previous) =>
+      checked
+        ? previous.includes(day)
+          ? previous
+          : [...previous, day]
+        : previous.filter((value) => value !== day)
+    );
+
+    if (!checked) {
+      setPreferredLongRunDay((previous) => previous === day ? "" : previous);
+    }
+  }
+
+  const selectedDays = weekdayOptions.filter((day) => availableDays.includes(day.value));
+  const dateLabel = targetDate
+    ? `${targetDate.slice(8, 10)} / ${targetDate.slice(5, 7)} / ${targetDate.slice(0, 4)}`
+    : "Your date to choose";
+
+  return (
+    <main className={styles.page}>
+      <div className={styles.shell}>
+        <div className={styles.masthead}>
+          <span>Suru running journal</span><span>Training plan / Setup</span>
+        </div>
+        <div className={styles.layout}>
+          <aside className={styles.intro} aria-label="Training plan overview">
+            <div className={styles.eyebrow}><span /> A new chapter</div>
+            <h1>A little plan.<br />A long<br />{" "}<em>way to go.</em></h1>
+            <p className={styles.introText}>Every runner starts somewhere. Let’s find your starting point, your finish line, and the days in between.</p>
+            <svg className={styles.routeDrawing} viewBox="0 0 320 165" fill="none" aria-hidden="true">
+              <path className={styles.contour} d="M-20 125C35 20 102 180 176 77S290 0 345 65M-20 142C35 37 102 197 176 94S290 17 345 82M-20 159C35 54 102 214 176 111S290 34 345 99" />
+              <path className={styles.route} d="M28 111C52 41 81 45 102 91S161 136 184 85S247 27 286 52" />
+              <circle cx="28" cy="111" r="6" className={styles.routeStart} />
+              <circle cx="286" cy="52" r="6" className={styles.routeEnd} />
+              <path d="M286 46V24L302 29L286 35" className={styles.flag} />
+              <text x="17" y="143">HERE</text><text x="259" y="83">WHAT’S NEXT</text>
+            </svg>
+            <nav className={styles.sectionNav} aria-label="Form sections">
+              <a href="#starting-point"><span>01</span> Your starting point <span aria-hidden="true">↗</span></a>
+              <a href="#finish-line"><span>02</span> Your finish line <span aria-hidden="true">↗</span></a>
+              <a href="#your-week"><span>03</span> Your kind of week <span aria-hidden="true">↗</span></a>
+            </nav>
+            <div className={styles.planNote}>
+              <div className={styles.noteHeading}>The plan you’re shaping <span aria-hidden="true">↗</span></div>
+              <div className={styles.noteDistance}>5<span>km</span></div>
+              <p>{goalType === "finish" ? "Go the distance" : "Work towards a time"}</p>
+              <dl className={styles.noteDetails}>
+                <div><dt>Goal date</dt><dd>{dateLabel}</dd></div>
+                <div><dt>Available</dt><dd>{selectedDays.length ? `${selectedDays.length} ${selectedDays.length === 1 ? "day" : "days"} a week` : "Your week to choose"}</dd></div>
+              </dl>
+              <span className={styles.noteFoot}>Your setup stays on this page until you leave.</span>
+            </div>
+          </aside>
+          <form className={styles.form} onSubmit={(event) => event.preventDefault()}>
+            <section className={styles.section} id="starting-point" aria-labelledby="starting-point-title">
+              <header className={styles.sectionHeading}>
+                <span className={styles.sectionNumber}>01</span>
+                <div><p className={styles.kicker}>The here & now</p><h2 id="starting-point-title">Your starting point.</h2></div>
+              </header>
+              <p className={styles.sectionDescription}>Tell us what running looks like for you right now. An ordinary week is a good place to start.</p>
+              <div className={styles.twoColumns}>
+                <div className={styles.field}>
+                  <label htmlFor="weeklyDistanceKm">Typical weekly distance</label>
+                  <div className={styles.unitInput}>
+                    <input id="weeklyDistanceKm" name="weeklyDistanceKm" aria-describedby="weekly-distance-help" type="number" min="0" step="0.1" required placeholder="0" value={weeklyDistanceKm} onChange={(event) => setWeeklyDistanceKm(event.target.value)} />
+                    <span aria-hidden="true">km</span>
+                  </div>
+                  <span className={styles.fieldHint} id="weekly-distance-help">Distance in kilometres.</span>
+                </div>
+                <div className={styles.field}>
+                  <label htmlFor="runningDaysPerWeek">Current running days</label>
+                  <div className={styles.unitInput}>
+                    <input id="runningDaysPerWeek" name="runningDaysPerWeek" aria-describedby="running-days-help" type="number" min="0" max="7" step="1" required placeholder="0" value={runningDaysPerWeek} onChange={(event) => setRunningDaysPerWeek(event.target.value)} />
+                    <span aria-hidden="true">/ week</span>
+                  </div>
+                  <span className={styles.fieldHint} id="running-days-help">Days per week, rather than number of runs.</span>
+                </div>
+              </div>
+              <div className={styles.subheading}><h3>A couple of reference points</h3><span>Optional</span></div>
+              <p className={styles.helper}>Have a personal best? Add it here. Leave the time blank if you don’t have one, and the date blank if you’re unsure.</p>
+              <div className={styles.personalBests}>
+                <fieldset className={styles.pb}>
+                  <legend><span>5</span> km personal best</legend>
+                  <div className={styles.timePair}>
+                    <div className={styles.field}>
+                      <label htmlFor="fiveKmMinutes">Minutes</label>
+                      <input id="fiveKmMinutes" name="fiveKmMinutes" type="number" min="0" step="1" placeholder="—" value={fiveKmMinutes} onChange={(event) => setFiveKmMinutes(event.target.value)} />
+                    </div>
+                    <span className={styles.timeColon} aria-hidden="true">:</span>
+                    <div className={styles.field}>
+                      <label htmlFor="fiveKmSeconds">Seconds</label>
+                      <input id="fiveKmSeconds" name="fiveKmSeconds" type="number" min="0" max="59" step="1" placeholder="—" value={fiveKmSeconds} onChange={(event) => setFiveKmSeconds(event.target.value)} />
+                    </div>
+                  </div>
+                  <div className={styles.field}>
+                    <label htmlFor="fiveKmAchievedOn">Date achieved <span>Optional</span></label>
+                    <input id="fiveKmAchievedOn" name="fiveKmAchievedOn" type="date" value={fiveKmAchievedOn} onChange={(event) => setFiveKmAchievedOn(event.target.value)} />
+                  </div>
+                </fieldset>
+                <fieldset className={styles.pb}>
+                  <legend><span>10</span> km personal best</legend>
+                  <div className={styles.timePair}>
+                    <div className={styles.field}>
+                      <label htmlFor="tenKmMinutes">Minutes</label>
+                      <input id="tenKmMinutes" name="tenKmMinutes" type="number" min="0" step="1" placeholder="—" value={tenKmMinutes} onChange={(event) => setTenKmMinutes(event.target.value)} />
+                    </div>
+                    <span className={styles.timeColon} aria-hidden="true">:</span>
+                    <div className={styles.field}>
+                      <label htmlFor="tenKmSeconds">Seconds</label>
+                      <input id="tenKmSeconds" name="tenKmSeconds" type="number" min="0" max="59" step="1" placeholder="—" value={tenKmSeconds} onChange={(event) => setTenKmSeconds(event.target.value)} />
+                    </div>
+                  </div>
+                  <div className={styles.field}>
+                    <label htmlFor="tenKmAchievedOn">Date achieved <span>Optional</span></label>
+                    <input id="tenKmAchievedOn" name="tenKmAchievedOn" type="date" value={tenKmAchievedOn} onChange={(event) => setTenKmAchievedOn(event.target.value)} />
+                  </div>
+                </fieldset>
+              </div>
+            </section>
+            <section className={styles.section} id="finish-line" aria-labelledby="finish-line-title">
+              <header className={styles.sectionHeading}>
+                <span className={styles.sectionNumber}>02</span>
+                <div><p className={styles.kicker}>Something to run towards</p><h2 id="finish-line-title">Your finish line.</h2></div>
+                <span className={styles.distanceTag}>5 KM</span>
+              </header>
+              <p className={styles.sectionDescription}>A first finish or a time to aim for. Give your next chapter a direction.</p>
+              <div className={styles.field}>
+                <label htmlFor="goalType">What do you want to achieve?</label>
+                <select id="goalType" name="goalType" value={goalType} onChange={(event) => setGoalType(event.target.value === "time" ? "time" : "finish")}>
+                  <option value="finish">Complete 5 km</option>
+                  <option value="time">Complete 5 km within a target time</option>
+                </select>
+              </div>
+              {goalType === "time" && (
+                <fieldset className={styles.targetTime}>
+                  <legend>Target finish time</legend>
+                  <div className={styles.timePair}>
+                    <div className={styles.field}>
+                      <label htmlFor="targetMinutes">Minutes</label>
+                      <input id="targetMinutes" name="targetMinutes" type="number" min="0" step="1" required placeholder="0" value={targetMinutes} onChange={(event) => setTargetMinutes(event.target.value)} />
+                    </div>
+                    <span className={styles.timeColon} aria-hidden="true">:</span>
+                    <div className={styles.field}>
+                      <label htmlFor="targetSeconds">Seconds</label>
+                      <input id="targetSeconds" name="targetSeconds" type="number" min="0" max="59" step="1" placeholder="00" value={targetSeconds} onChange={(event) => setTargetSeconds(event.target.value)} />
+                    </div>
+                  </div>
+                </fieldset>
+              )}
+              <div className={`${styles.field} ${styles.goalDate}`}>
+                <label htmlFor="targetDate">When’s the goal?</label>
+                <input id="targetDate" name="targetDate" type="date" required value={targetDate} onChange={(event) => setTargetDate(event.target.value)} aria-describedby="goal-date-help" />
+                <span className={styles.fieldHint} id="goal-date-help">Choose a future date to work towards.</span>
+              </div>
+            </section>
+            <section className={styles.section} id="your-week" aria-labelledby="your-week-title">
+              <header className={styles.sectionHeading}>
+                <span className={styles.sectionNumber}>03</span>
+                <div><p className={styles.kicker}>Make room for running</p><h2 id="your-week-title">Your kind of week.</h2></div>
+              </header>
+              <p className={styles.sectionDescription}>A plan should fit into your life. Choose the days you can usually make time for a run.</p>
+              <fieldset className={styles.daysFieldset}>
+                <legend>Available training days <span>Choose at least one</span></legend>
+                <div className={styles.weekdays}>
+                  {weekdayOptions.map((day, index) => (
+                    <label key={day.value} className={styles.day}>
+                      <input type="checkbox" name="availableDays" value={day.value} checked={availableDays.includes(day.value)} onChange={(event) => handleWeekdayChange(day.value, event.target.checked)} />
+                      <span className={styles.dayFace}>
+                        <span className={styles.dayIndex} aria-hidden="true">0{index + 1}</span>
+                        <span className={styles.dayShort} aria-hidden="true">{day.label.slice(0, 3)}</span>
+                        <span className={styles.srOnly}>{day.label}</span>
+                        <span className={styles.dayCheck} aria-hidden="true">{availableDays.includes(day.value) ? "✓" : "+"}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                <p className={styles.daysHint} aria-live="polite">{selectedDays.length ? `${selectedDays.length} ${selectedDays.length === 1 ? "day" : "days"} selected · ${selectedDays.map((day) => day.label.slice(0, 3)).join(", ")}` : "Your week is open. Pick the days that work for you."}</p>
+              </fieldset>
+              <div className={styles.longRun}>
+                <span className={styles.longRunIcon} aria-hidden="true">↝</span>
+                <div className={styles.field}>
+                  <label htmlFor="preferredLongRunDay">A day for going a little further <span>Optional</span></label>
+                  <p className={styles.helper}>Have a preferred long-run day? We’ll keep it with your setup.</p>
+                  <select id="preferredLongRunDay" name="preferredLongRunDay" value={preferredLongRunDay} disabled={availableDays.length === 0} onChange={(event) => {
+                    const selectedDay = weekdayOptions.find((day) => day.value === event.target.value);
+                    setPreferredLongRunDay(selectedDay?.value ?? "");
+                  }}>
+                    <option value="">No preference</option>
+                    {selectedDays.map((day) => <option key={day.value} value={day.value}>{day.label}</option>)}
+                  </select>
+                  {!selectedDays.length && <span className={styles.fieldHint}>Choose your available days above first.</span>}
+                </div>
+              </div>
+            </section>
+            <footer className={styles.formFooter}>
+              <span className={styles.footerMark} aria-hidden="true">s.</span>
+              <div><strong>A starting point, written by you.</strong><p>This form isn’t connected to plan generation yet. Your entries aren’t saved.</p></div>
+            </footer>
+          </form>
+        </div>
+        <div className={styles.pageFooter}><span>Suru / Find your own rhythm.</span><span>One run at a time.</span></div>
+      </div>
+    </main>
+  );
+}
