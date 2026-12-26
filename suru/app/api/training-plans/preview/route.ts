@@ -1,5 +1,5 @@
 import { validateTrainingPlanInput } from "@/app/lib/training-plan-validation";
-
+import { getTrainingPlanWindow } from "@/app/lib/training-plan-window";
 export async function POST(request: Request) {
   let body: unknown;
 
@@ -22,7 +22,13 @@ export async function POST(request: Request) {
     );
   }
 
+  const planningWindow = getTrainingPlanWindow(
+    today,
+    result.data.goal.targetDate
+  );
+  
   return Response.json({
     input: result.data,
+    planningWindow,
   });
 }
