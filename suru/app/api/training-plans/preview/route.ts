@@ -1,5 +1,6 @@
 import { validateTrainingPlanInput } from "@/app/lib/training-plan-validation";
 import { getTrainingPlanWindow } from "@/app/lib/training-plan-window";
+import { getAvailableTrainingDates } from "@/app/lib/training-plan-dates";
 export async function POST(request: Request) {
   let body: unknown;
 
@@ -26,9 +27,15 @@ export async function POST(request: Request) {
     today,
     result.data.goal.targetDate
   );
+
+  const availableTrainingDates = getAvailableTrainingDates(
+    planningWindow,
+    result.data.goal.availableDays
+  );
   
   return Response.json({
     input: result.data,
     planningWindow,
+    availableTrainingDates,
   });
 }
