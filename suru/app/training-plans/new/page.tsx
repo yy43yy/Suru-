@@ -15,6 +15,7 @@ import type { PlannedTrainingWeek } from "@/app/lib/training-plan-schedule";
 import type { WeeklyTrainingTarget } from "@/app/lib/training-plan-target";
 import type { PlannedWorkoutDraft } from "@/app/lib/training-plan-workouts";
 import { summarizeWorkout } from "@/app/lib/workout-summary";
+import { TRAINING_PLAN_POLICY } from "@/app/lib/training-plan-policy";
 
 //type that combines both planning window and available date
 
@@ -22,6 +23,7 @@ type TrainingPlanPreview = {
   planningWindow: TrainingPlanWindow;
   availableTrainingDates: AvailableTrainingDate[];
   weeks: PlannedTrainingWeek[];
+  weeklyTargets: WeeklyTrainingTarget[];
   firstWeekTarget: WeeklyTrainingTarget;
   firstWeekWorkouts: PlannedWorkoutDraft[];
 };
@@ -194,12 +196,13 @@ export default function NewTrainingPlanPage() {
             planningWindow: previewData.planningWindow,
             availableTrainingDates: previewData.availableTrainingDates,
             weeks: previewData.weeks,
+            weeklyTargets: previewData.weeklyTargets,
             firstWeekTarget: previewData.firstWeekTarget,
             firstWeekWorkouts: previewData.firstWeekWorkouts,
           });
       
           setSubmitSuccess(
-                    "Week one's draft workouts are ready. Later weeks show running dates only; nothing has been saved."
+                    "Weekly targets are ready, with draft workouts for week one. Nothing has been saved."
           );
         } catch (error) {
           setSubmitError(
@@ -491,12 +494,21 @@ export default function NewTrainingPlanPage() {
                   <time dateTime={preview.planningWindow.targetDate}>
                     {preview.planningWindow.targetDate}
                   </time>
-                  . Week one includes draft easy-run distances.
-                  Later weeks show proposed running dates only.
+                  . Each week includes its phase, distance budget and selected running dates.
+                  Week one also includes individual easy-run distances.
                 </p>
                 <p className={styles.helper}>
                   Week one is a full Monday–Sunday week. The final week may be shorter.
                   Unselected slots stay available.
+                </p>
+                <p className={styles.helper}>
+                  Draft progression uses only your entered routine: build weeks add up to{" "}
+                  {TRAINING_PLAN_POLICY.buildIncreaseFraction * 100}%, capped at{" "}
+                  {TRAINING_PLAN_POLICY.maximumIncreaseOverBaseline * 100}% above the starting budget.
+                  Recovery weeks use {TRAINING_PLAN_POLICY.recoveryDistanceFraction * 100}% of the
+                  preceding build level; taper weeks use {TRAINING_PLAN_POLICY.taperDistanceFraction * 100}%.
+                  Running frequency stays stable.
+                  These prototype rules are not validated safety limits or a finish-time prediction.
                 </p>
 
                 {preview.weeks.length === 0 ? (
@@ -506,7 +518,16 @@ export default function NewTrainingPlanPage() {
   </p>
 ) : (
   <div className={styles.weekGroups}>
-    {preview.weeks.map((week) => (
+    {preview.weeks.map((week) => {
+      const target = preview.weeklyTargets.find(
+        (entry) =>
+          entry.weekNumber === week.weekNumber &&
+          entry.startDate === week.startDate &&
+          entry.endDate === week.endDate
+      );
+      const isFirstWeek = week.startDate === preview.firstWeekTarget.startDate;
+
+      return (
             <details
                 key={week.startDate}
                 className={styles.weekGroup}
@@ -514,6 +535,11 @@ export default function NewTrainingPlanPage() {
             >
                 <summary>
                 <strong>Week {week.weekNumber}</strong>
+                {target && (
+                  <span className={styles.phaseBadge} data-phase={target.phase}>
+                    {target.phase}
+                  </span>
+                )}
 
                 <span className={styles.weekRange}>
                     {week.startDate} → {week.endDate}
@@ -522,16 +548,18 @@ export default function NewTrainingPlanPage() {
                 </span>
                 </summary>
 
-                {week.startDate === preview.firstWeekTarget.startDate && (
-                  <div className={styles.weekTarget}>
-                    <p className={styles.kicker}>Foundation · Starting target</p>
+                {target && (
+                  <div className={styles.weekTarget} data-phase={target.phase}>
+                    <p className={styles.kicker}>
+                      {target.phase} · {isFirstWeek ? "Starting target" : "Weekly target"}
+                    </p>
 
                     <dl className={styles.previewStats}>
                       <div>
                         <dt>Distance budget</dt>
                         <dd>
                           {(
-                            preview.firstWeekTarget.totalDistanceMeters / 1000
+                            target.totalDistanceMeters / 1000
                           ).toLocaleString("en-GB", {
                             maximumFractionDigits: 3,
                           })}
@@ -540,16 +568,17 @@ export default function NewTrainingPlanPage() {
                       </div>
                       <div>
                         <dt>Planned runs</dt>
-                        <dd>{preview.firstWeekTarget.runCount}</dd>
+                        <dd>{target.runCount}</dd>
                       </div>
                     </dl>
 
                     <p className={styles.helper}>
-                      {preview.firstWeekTarget.explanation}
+                      {target.explanation}
                     </p>
                     <p className={styles.helper}>
-                      Draft workouts split this budget evenly. Pace targets and
-                      saving come later.
+                      {isFirstWeek
+                        ? "Draft workouts split this budget evenly. Pace targets and saving come later."
+                        : "This is a draft weekly budget. Individual workout distances have not been generated for this week yet."}
                     </p>
                   </div>
                 )}
@@ -616,7 +645,8 @@ export default function NewTrainingPlanPage() {
                 </ul>
                 )}
             </details>
-            ))}
+            );
+          })}
         </div>
         )}
               </section>
@@ -624,7 +654,7 @@ export default function NewTrainingPlanPage() {
 
             <footer className={styles.formFooter}>
               <span className={styles.footerMark} aria-hidden="true">s.</span>
-              <div><strong>A starting point, written by you.</strong><p>Preview your first week’s draft workouts. Nothing is saved yet.</p></div>
+              <div><strong>A starting point, written by you.</strong><p>Review your weekly targets and week one’s draft workouts. Nothing is saved yet.</p></div>
             </footer>
           </form>
 

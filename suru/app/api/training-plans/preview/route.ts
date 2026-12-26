@@ -2,8 +2,12 @@ import { validateTrainingPlanInput } from "@/app/lib/training-plan-validation";
 import { getTrainingPlanWindow } from "@/app/lib/training-plan-window";
 import { getAvailableTrainingDates } from "@/app/lib/training-plan-dates";
 import { buildTrainingPlanWeeks } from "@/app/lib/training-plan-weeks";
-import { selectPlannedRunningDates } from "@/app/lib/training-plan-schedule";
-import { createFirstWeekTarget } from "@/app/lib/training-plan-target";
+import {
+  selectPlannedRunningDates,
+  type PlannedTrainingWeek,
+} from "@/app/lib/training-plan-schedule";
+import { buildWeeklyTrainingTargets } from "@/app/lib/training-plan-target";
+import { TRAINING_PLAN_POLICY } from "@/app/lib/training-plan-policy";
 import {
   buildFirstWeekWorkouts,
   type PlannedWorkoutDraft,
@@ -46,30 +50,33 @@ export async function POST(request: Request) {
     availableTrainingDates
   );
 
-  const targetResult = createFirstWeekTarget(
+  const targetsResult = buildWeeklyTrainingTargets(
     result.data.profile,
     result.data.goal,
-    availableWeeks[0]
+    availableWeeks
   );
   
-  if (!targetResult.ok) {
+  if (!targetsResult.ok) {
     return Response.json(
-      { error: targetResult.error },
+      { error: targetsResult.error },
       { status: 422 }
     );
   }
 
-  const weeks = selectPlannedRunningDates(
-    availableWeeks,
-    result.data.goal,
-    targetResult.data.runCount
-  );
-
+  const weeklyTargets = targetsResult.data;
+  const firstWeekTarget = weeklyTargets[0];
+  let weeks: PlannedTrainingWeek[];
   let firstWeekWorkouts: PlannedWorkoutDraft[];
 
   try {
+    weeks = selectPlannedRunningDates(
+      availableWeeks,
+      result.data.goal,
+      weeklyTargets
+    );
+
     firstWeekWorkouts = buildFirstWeekWorkouts(
-      targetResult.data,
+      firstWeekTarget,
       weeks[0]
     );
   } catch (error) {
@@ -77,7 +84,7 @@ export async function POST(request: Request) {
       {
         error: error instanceof Error
           ? error.message
-          : "Unable to build the first week's workouts.",
+          : "Unable to build the training plan preview.",
       },
       { status: 422 }
     );
@@ -88,7 +95,9 @@ export async function POST(request: Request) {
     planningWindow,
     availableTrainingDates,
     weeks,
-    firstWeekTarget: targetResult.data,
+    weeklyTargets,
+    planningPolicyVersion: TRAINING_PLAN_POLICY.version,
+    firstWeekTarget,
     firstWeekWorkouts,
   });
 }

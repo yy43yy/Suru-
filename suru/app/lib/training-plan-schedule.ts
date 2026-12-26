@@ -1,6 +1,7 @@
 import type { AvailableTrainingDate } from "./training-plan-dates";
 import type { TrainingGoalInput, Weekday } from "./training-plan-input";
 import type { TrainingPlanWeek } from "./training-plan-weeks";
+import type { WeeklyTrainingTarget } from "./training-plan-target";
 
 export type PlannedRunningDate = AvailableTrainingDate & {
   isPreferredLongRunDay: boolean;
@@ -83,8 +84,16 @@ export function selectPlannedRunningDates(
     TrainingGoalInput,
     "trainingDaysPerWeek" | "preferredLongRunDay"
   >,
-  firstWeekRunCount?: number
+  runTargets?: number | WeeklyTrainingTarget[]
 ): PlannedTrainingWeek[] {
+  // Preserve the earlier first-week-only override for existing callers.
+  const firstWeekRunCount = typeof runTargets === "number" ? runTargets : undefined;
+  const weeklyTargets = Array.isArray(runTargets) ? runTargets : undefined;
+
+  if (weeklyTargets && weeklyTargets.length !== weeks.length) {
+    throw new Error("Each training week must have a matching workload target.");
+  }
+
   const { trainingDaysPerWeek, preferredLongRunDay } = goal;
   if (!Number.isInteger(trainingDaysPerWeek) || trainingDaysPerWeek < 1 || trainingDaysPerWeek > 7) {
     throw new Error("Training days per week must be a whole number from 1 to 7.");
@@ -117,31 +126,44 @@ export function selectPlannedRunningDates(
       trainingDaysPerWeek * daysInWeek / 7
     );
     
-    const runLimit =
-      index === 0
-        ? firstWeekRunCount ?? defaultRunLimit
-        : defaultRunLimit;
+    const target = weeklyTargets?.[index];
+    if (target && (
+      target.weekNumber !== week.weekNumber ||
+      target.startDate !== week.startDate ||
+      target.endDate !== week.endDate ||
+      !Number.isInteger(target.runCount) ||
+      target.runCount < 0 ||
+      target.runCount > 7
+    )) {
+      throw new Error("Each workload target must match its week and contain a valid run count.");
+    }
+
+    const overrideRunCount = target?.runCount ?? (index === 0 ? firstWeekRunCount : undefined);
+    const runLimit = overrideRunCount ?? defaultRunLimit;
     
     const candidates = [...week.availableDates].sort((a, b) =>
       a.date.localeCompare(b.date)
     );
     
     if (
-      index === 0 &&
-      firstWeekRunCount !== undefined &&
+      overrideRunCount !== undefined &&
       (
-        firstWeekRunCount > defaultRunLimit ||
-        firstWeekRunCount > candidates.length
+        overrideRunCount > defaultRunLimit ||
+        overrideRunCount > candidates.length
       )
     ) {
       throw new Error(
-        "First-week target exceeds the weekly limit or available dates."
+        "The workload target exceeds the weekly limit or available dates."
       );
     }
     
     const count = Math.min(runLimit, candidates.length);
+    // With weekly targets, space dates using that week's actual requested load.
+    const spacingFrequency = target
+      ? target.runCount * 7 / daysInWeek
+      : trainingDaysPerWeek;
     const selected = count === 0 ? [] : chooseDates(
-      candidates, count, preferredLongRunDay, previousRun, trainingDaysPerWeek
+      candidates, count, preferredLongRunDay, previousRun, spacingFrequency
     );
 
     if (selected.length) previousRun = selected[selected.length - 1].date;

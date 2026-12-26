@@ -455,3 +455,23 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+.phaseBadge {
+  display: inline-block;
+  margin-left: 12px;
+  padding: 4px 6px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  color: var(--rust);
+  font: 8px/1.4 var(--mono);
+  letter-spacing: .7px;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.phaseBadge[data-phase="build"] { color: var(--ink); }
+.phaseBadge[data-phase="recovery"] { color: #38604a; }
+.phaseBadge[data-phase="taper"] { color: #65526e; }
+.weekTarget[data-phase="build"] { border-left-color: var(--ink); }
+.weekTarget[data-phase="recovery"] { border-left-color: #38604a; }
+.weekTarget[data-phase="taper"] { border-left-color: #65526e; }
