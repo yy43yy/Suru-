@@ -191,3 +191,42 @@
 @media (prefers-reduced-motion: reduce) {
   .page *, .page *::before, .page *::after { transition: none !important; }
 }
+
+
+
+.submitArea {
+  padding-top: 26px;
+}
+
+.submitButton {
+  min-height: 48px;
+  padding: 13px 24px;
+  border: 1px solid var(--rust);
+  border-radius: 2px;
+  background: var(--rust);
+  color: #fffaf0;
+  font-size: 13px;
+}
+
+.submitButton:hover:not(:disabled) {
+  background: #853923;
+}
+
+.submitButton:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}
+
+.submitButton:disabled {
+  opacity: 0.65;
+}
+
+.submitArea p {
+  margin: 14px 0 0;
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.submitArea [role="alert"] {
+  color: var(--rust);
+}

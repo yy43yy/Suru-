@@ -1,8 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import type { Weekday } from "@/app/lib/training-plan-input";
+import { useState, type FormEvent } from "react";
+import type {
+  PersonalBest,
+  TrainingPlanInput,
+  Weekday,
+} from "@/app/lib/training-plan-input";
 import styles from "./training-plan-form.module.css";
+
+
 
 const weekdayOptions: { value: Weekday; label: string }[] = [
   { value: "mon", label: "Monday" },
@@ -13,6 +19,27 @@ const weekdayOptions: { value: Weekday; label: string }[] = [
   { value: "sat", label: "Saturday" },
   { value: "sun", label: "Sunday" },
 ];
+
+
+//helper function takes in time and date to build a PB type 
+function buildPersonalBest(  minutes: string,
+    seconds: string,
+    achievedOn: string,
+    label: string) : PersonalBest | null{
+        if (minutes === "" && seconds === "") {
+            if (achievedOn !== "") {
+              throw new Error(`Enter a time for your ${label}, or clear its date.`);
+            }
+        
+            return null;
+          }
+        
+          return {
+            timeSeconds: Number(minutes) * 60 + Number(seconds),
+            achievedOn: achievedOn || null,
+          };
+    }
+
 
 export default function NewTrainingPlanPage() {
   const [weeklyDistanceKm, setWeeklyDistanceKm] = useState("");
@@ -30,10 +57,17 @@ export default function NewTrainingPlanPage() {
   const [targetDate, setTargetDate] = useState("");
   const [targetMinutes, setTargetMinutes] = useState("");
   const [targetSeconds, setTargetSeconds] = useState("");
+  
 
   const [availableDays, setAvailableDays] = useState<Weekday[]>([]);
   const [preferredLongRunDay, setPreferredLongRunDay] =
     useState<Weekday | "">("");
+
+
+//Status for submitting
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [submitError, setSubmitError] = useState("");
+    const [submitSuccess, setSubmitSuccess] = useState("");
   function handleWeekdayChange(day: Weekday, checked: boolean) {
     setAvailableDays((previous) =>
       checked
@@ -52,6 +86,97 @@ export default function NewTrainingPlanPage() {
   const dateLabel = targetDate
     ? `${targetDate.slice(8, 10)} / ${targetDate.slice(5, 7)} / ${targetDate.slice(0, 4)}`
     : "Your date to choose";
+
+
+
+//take in form values and convert to API format and then POST
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+      
+        if (isSubmitting) return;
+      
+        setSubmitError("");
+        setSubmitSuccess("");
+        setIsSubmitting(true);
+      
+        try {
+          const goalBase = {
+            distanceKm: 5 as const,
+            targetDate,
+            availableDays,
+            preferredLongRunDay: preferredLongRunDay || null,
+          };
+      
+          const body: TrainingPlanInput = {
+            profile: {
+              weeklyDistanceKm: Number(weeklyDistanceKm),
+              runningDaysPerWeek: Number(runningDaysPerWeek),
+              fiveKmBest: buildPersonalBest(
+                fiveKmMinutes,
+                fiveKmSeconds,
+                fiveKmAchievedOn,
+                "5 km PB"
+              ),
+              tenKmBest: buildPersonalBest(
+                tenKmMinutes,
+                tenKmSeconds,
+                tenKmAchievedOn,
+                "10 km PB"
+              ),
+            },
+            goal:
+              goalType === "finish"
+                ? {
+                    ...goalBase,
+                    goalType: "finish",
+                    targetTimeSeconds: null,
+                  }
+                : {
+                    ...goalBase,
+                    goalType: "time",
+                    targetTimeSeconds:
+                      Number(targetMinutes) * 60 + Number(targetSeconds),
+                  },
+          };
+      
+          const response = await fetch("/api/training-plans/preview", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(body),
+          });
+      
+          const data: unknown = await response.json();
+      
+          if (!response.ok) {
+            const message =
+              typeof data === "object" &&
+              data !== null &&
+              "error" in data &&
+              typeof data.error === "string"
+                ? data.error
+                : "Unable to check your training plan inputs.";
+      
+            throw new Error(message);
+          }
+      
+          setSubmitSuccess(
+            "Your profile and goal passed validation. Plan generation comes next; nothing has been saved."
+          );
+        } catch (error) {
+          setSubmitError(
+            error instanceof Error
+              ? error.message
+              : "Something went wrong. Please try again."
+          );
+        } finally {
+          setIsSubmitting(false);
+        }
+      }
+
+
+
 
   return (
     <main className={styles.page}>
@@ -88,7 +213,15 @@ export default function NewTrainingPlanPage() {
               <span className={styles.noteFoot}>Your setup stays on this page until you leave.</span>
             </div>
           </aside>
-          <form className={styles.form} onSubmit={(event) => event.preventDefault()}>
+          
+          <form
+                className={styles.form}
+                onSubmit={handleSubmit}
+                onChange={() => {
+                    setSubmitError("");
+                    setSubmitSuccess("");
+                }}
+                >
             <section className={styles.section} id="starting-point" aria-labelledby="starting-point-title">
               <header className={styles.sectionHeading}>
                 <span className={styles.sectionNumber}>01</span>
@@ -229,9 +362,24 @@ export default function NewTrainingPlanPage() {
                 </div>
               </div>
             </section>
+
+            <div className={styles.submitArea}>
+                <button
+                    className={styles.submitButton}
+                    type="submit"
+                    disabled={isSubmitting}
+                >
+                    {isSubmitting ? "Checking your inputs…" : "Check my setup"}
+                </button>
+
+                {submitError && <p role="alert">{submitError}</p>}
+
+                {submitSuccess && <p role="status">{submitSuccess}</p>}
+            </div>
+
             <footer className={styles.formFooter}>
               <span className={styles.footerMark} aria-hidden="true">s.</span>
-              <div><strong>A starting point, written by you.</strong><p>This form isn’t connected to plan generation yet. Your entries aren’t saved.</p></div>
+              <div><strong>A starting point, written by you.</strong><p>Check your setup first. Plan generation and saving come next.</p></div>
             </footer>
           </form>
         </div>
