@@ -396,3 +396,30 @@
 .weekGroup[open] summary {
   margin-bottom: 18px;
 }
+
+.trainingFrequency {
+  max-width: 360px;
+  margin: 24px 0;
+}
+
+.dateList .plannedDate {
+  border-left: 2px solid var(--rust);
+  padding-left: 12px;
+  background: #f3ede2;
+}
+
+.dateList .availableDate {
+  padding-left: 14px;
+  color: var(--muted);
+}
+
+.dateList li { align-items: center; }
+.dateList time { flex-shrink: 0; }
+.dateIdentity { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.dateWeekday { display: flex; align-items: baseline; flex-wrap: wrap; gap: 7px 10px; }
+.dateStatus { font-size: 9px; color: var(--muted); }
+.plannedDate .dateStatus, .preferenceLabel { color: var(--rust); }
+.preferenceLabel { font-size: 9px; line-height: 1.5; }
+
+/* A week contains at most seven slots; keep them visible without nested scrolling. */
+.weekGroup .dateList { max-height: none; overflow: visible; }

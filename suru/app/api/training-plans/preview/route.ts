@@ -1,9 +1,9 @@
 import { validateTrainingPlanInput } from "@/app/lib/training-plan-validation";
 import { getTrainingPlanWindow } from "@/app/lib/training-plan-window";
-import { getAvailableTrainingDates } from "@/app/lib/training-plan-dates"
+import { getAvailableTrainingDates } from "@/app/lib/training-plan-dates";
 import { buildTrainingPlanWeeks } from "@/app/lib/training-plan-weeks";
+import { selectPlannedRunningDates } from "@/app/lib/training-plan-schedule";
 
-;
 export async function POST(request: Request) {
   let body: unknown;
 
@@ -36,10 +36,12 @@ export async function POST(request: Request) {
     result.data.goal.availableDays
   );
 
-  const weeks = buildTrainingPlanWeeks(
+  const availableWeeks = buildTrainingPlanWeeks(
     planningWindow,
     availableTrainingDates
   );
+
+  const weeks = selectPlannedRunningDates(availableWeeks, result.data.goal);
   
   return Response.json({
     input: result.data,

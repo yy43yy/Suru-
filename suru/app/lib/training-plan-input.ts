@@ -23,6 +23,7 @@ export type TrainingGoalInput = {
   distanceKm: 5;
   targetDate: string;
   availableDays: Weekday[];
+  trainingDaysPerWeek: number;
   preferredLongRunDay: Weekday | null;
 } & (
   | {

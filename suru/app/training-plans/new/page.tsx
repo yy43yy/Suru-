@@ -11,14 +11,14 @@ import styles from "./training-plan-form.module.css";
 import type { TrainingPlanWindow } from "@/app/lib/training-plan-window";
 import type { AvailableTrainingDate } from "@/app/lib/training-plan-dates";
 
-import type { TrainingPlanWeek } from "@/app/lib/training-plan-weeks";
+import type { PlannedTrainingWeek } from "@/app/lib/training-plan-schedule";
 
 //type that combines both planning window and available date
 
 type TrainingPlanPreview = {
   planningWindow: TrainingPlanWindow;
   availableTrainingDates: AvailableTrainingDate[];
-  weeks: TrainingPlanWeek[];
+  weeks: PlannedTrainingWeek[];
 };
 
 
@@ -73,6 +73,9 @@ export default function NewTrainingPlanPage() {
   
 
   const [availableDays, setAvailableDays] = useState<Weekday[]>([]);
+
+  const [trainingDaysPerWeek, setTrainingDaysPerWeek] = useState("");
+
   const [preferredLongRunDay, setPreferredLongRunDay] =
     useState<Weekday | "">("");
 
@@ -122,6 +125,7 @@ export default function NewTrainingPlanPage() {
             distanceKm: 5 as const,
             targetDate,
             availableDays,
+            trainingDaysPerWeek: Number(trainingDaysPerWeek),
             preferredLongRunDay: preferredLongRunDay || null,
           };
       
@@ -188,7 +192,7 @@ export default function NewTrainingPlanPage() {
           });
       
           setSubmitSuccess(
-            "Your profile and goal passed validation. Plan generation comes next; nothing has been saved."
+                    "Your running dates are ready to preview. Workout details come next; nothing has been saved."
           );
         } catch (error) {
           setSubmitError(
@@ -376,6 +380,38 @@ export default function NewTrainingPlanPage() {
                 </div>
                 <p className={styles.daysHint} aria-live="polite">{selectedDays.length ? `${selectedDays.length} ${selectedDays.length === 1 ? "day" : "days"} selected · ${selectedDays.map((day) => day.label.slice(0, 3)).join(", ")}` : "Your week is open. Pick the days that work for you."}</p>
               </fieldset>
+
+              <div className={`${styles.field} ${styles.trainingFrequency}`}>
+                <label htmlFor="trainingDaysPerWeek">
+                    How many days a week would you like to run?
+                </label>
+
+                <input
+                    id="trainingDaysPerWeek"
+                    name="trainingDaysPerWeek"
+                    type="number"
+                    min="1"
+                    max={Math.max(1, availableDays.length)}
+                    step="1"
+                    required
+                    disabled={availableDays.length === 0}
+                    value={trainingDaysPerWeek}
+                    onChange={(event) =>
+                    setTrainingDaysPerWeek(event.target.value)
+                    }
+                    aria-describedby="training-frequency-help"
+                />
+
+                <span
+                    className={styles.fieldHint}
+                    id="training-frequency-help"
+                >
+                    Choose your available weekdays first, then how many of those
+                    days you want to run.
+                </span>
+            </div>
+
+
               <div className={styles.longRun}>
                 <span className={styles.longRunIcon} aria-hidden="true">↝</span>
                 <div className={styles.field}>
@@ -430,6 +466,12 @@ export default function NewTrainingPlanPage() {
                     <dt>Possible training dates</dt>
                     <dd>{preview.availableTrainingDates.length}</dd>
                   </div>
+                  <div>
+                    <dt>Planned runs</dt>
+                    <dd>
+                      {preview.weeks.reduce((total, week) => total + week.plannedDates.length, 0)}
+                    </dd>
+                  </div>
                 </dl>
 
                 <p className={styles.helper}>
@@ -437,7 +479,12 @@ export default function NewTrainingPlanPage() {
                   <time dateTime={preview.planningWindow.targetDate}>
                     {preview.planningWindow.targetDate}
                   </time>
-                  . These are available slots, not assigned workouts.
+                  . Planned dates are selected from your available slots.
+                  Workout type, distance and pace come next.
+                </p>
+                <p className={styles.helper}>
+                  A shorter first or last week may contain fewer runs.
+                  Unselected slots stay available.
                 </p>
 
                 {preview.weeks.length === 0 ? (
@@ -459,9 +506,15 @@ export default function NewTrainingPlanPage() {
                 <span className={styles.weekRange}>
                     {week.startDate} → {week.endDate}
                     {" · "}
-                    {week.availableDates.length} available slots
+                    {week.plannedDates.length} planned / {week.availableDates.length} available
                 </span>
                 </summary>
+
+                {week.isPartialWeek && (
+                  <p className={styles.helper}>
+                    Partial week · Up to {week.runLimit} {week.runLimit === 1 ? "run" : "runs"}.
+                  </p>
+                )}
 
                 {week.availableDates.length === 0 ? (
                 <p className={styles.helper}>
@@ -473,19 +526,33 @@ export default function NewTrainingPlanPage() {
                     aria-label={`Available dates for week ${week.weekNumber}`}
                     tabIndex={0}
                 >
-                    {week.availableDates.map((trainingDate) => (
-                    <li key={trainingDate.date}>
-                        <span>
-                        {weekdayOptions.find(
-                            (day) => day.value === trainingDate.weekday
-                        )?.label}
-                        </span>
+                    {week.availableDates.map((trainingDate) => {
+                      const planned = week.plannedDates.find(
+                        (entry) => entry.date === trainingDate.date
+                      );
 
-                        <time dateTime={trainingDate.date}>
-                        {trainingDate.date}
-                        </time>
-                    </li>
-                    ))}
+                      return (
+                        <li
+                          key={trainingDate.date}
+                          className={planned ? styles.plannedDate : styles.availableDate}
+                        >
+                          <span className={styles.dateIdentity}>
+                            <span className={styles.dateWeekday}>
+                              {weekdayOptions.find(
+                                (day) => day.value === trainingDate.weekday
+                              )?.label}
+                              <span className={styles.dateStatus}>
+                                {planned ? "Planned run" : "Available"}
+                              </span>
+                            </span>
+                            {planned?.isPreferredLongRunDay && (
+                              <span className={styles.preferenceLabel}>Long-run preference</span>
+                            )}
+                          </span>
+                          <time dateTime={trainingDate.date}>{trainingDate.date}</time>
+                        </li>
+                      );
+                    })}
                 </ul>
                 )}
             </details>
@@ -497,7 +564,7 @@ export default function NewTrainingPlanPage() {
 
             <footer className={styles.formFooter}>
               <span className={styles.footerMark} aria-hidden="true">s.</span>
-              <div><strong>A starting point, written by you.</strong><p>Check your setup first. Plan generation and saving come next.</p></div>
+              <div><strong>A starting point, written by you.</strong><p>Preview your running dates first. Workout details and saving come next.</p></div>
             </footer>
           </form>
 

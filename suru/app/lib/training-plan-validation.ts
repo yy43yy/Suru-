@@ -139,7 +139,7 @@ export function validateTrainingGoal(
     return { ok: false, error: "This version supports a 5 km goal." };
   }
 
-  const { targetDate, availableDays, goalType } = body;
+  const { targetDate, availableDays, goalType,trainingDaysPerWeek,} = body;
 
   if (!isValidDate(targetDate) || targetDate <= today) {
     return {
@@ -164,6 +164,19 @@ export function validateTrainingGoal(
     return {
       ok: false,
       error: "Available weekdays must not contain duplicates.",
+    };
+  }
+
+  if (
+    typeof trainingDaysPerWeek !== "number" ||
+    !Number.isInteger(trainingDaysPerWeek) ||
+    trainingDaysPerWeek < 1 ||
+    trainingDaysPerWeek > availableDays.length
+  ) {
+    return {
+      ok: false,
+      error:
+        "Choose a whole number of training days between 1 and your number of available weekdays.",
     };
   }
 
@@ -193,6 +206,7 @@ export function validateTrainingGoal(
     distanceKm: 5 as const,
     targetDate,
     availableDays: [...availableDays],
+    trainingDaysPerWeek,
     preferredLongRunDay,
   };
 
