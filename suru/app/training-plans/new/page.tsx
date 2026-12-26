@@ -8,6 +8,17 @@ import type {
 } from "@/app/lib/training-plan-input";
 import styles from "./training-plan-form.module.css";
 
+import type { TrainingPlanWindow } from "@/app/lib/training-plan-window";
+import type { AvailableTrainingDate } from "@/app/lib/training-plan-dates";
+
+
+//type that combines both planning window and available date
+
+type TrainingPlanPreview = {
+  planningWindow: TrainingPlanWindow;
+  availableTrainingDates: AvailableTrainingDate[];
+};
+
 
 
 const weekdayOptions: { value: Weekday; label: string }[] = [
@@ -68,7 +79,11 @@ export default function NewTrainingPlanPage() {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState("");
     const [submitSuccess, setSubmitSuccess] = useState("");
-  function handleWeekdayChange(day: Weekday, checked: boolean) {
+
+    const [preview, setPreview] = useState<TrainingPlanPreview | null>(null);
+
+
+    function handleWeekdayChange(day: Weekday, checked: boolean) {
     setAvailableDays((previous) =>
       checked
         ? previous.includes(day)
@@ -97,6 +112,7 @@ export default function NewTrainingPlanPage() {
       
         setSubmitError("");
         setSubmitSuccess("");
+        setPreview(null);
         setIsSubmitting(true);
       
         try {
@@ -160,6 +176,13 @@ export default function NewTrainingPlanPage() {
       
             throw new Error(message);
           }
+
+          const previewData = data as TrainingPlanPreview;
+
+            setPreview({
+            planningWindow: previewData.planningWindow,
+            availableTrainingDates: previewData.availableTrainingDates,
+            });
       
           setSubmitSuccess(
             "Your profile and goal passed validation. Plan generation comes next; nothing has been saved."
@@ -214,14 +237,18 @@ export default function NewTrainingPlanPage() {
             </div>
           </aside>
           
+          
           <form
                 className={styles.form}
                 onSubmit={handleSubmit}
                 onChange={() => {
                     setSubmitError("");
                     setSubmitSuccess("");
+                    setPreview(null);
                 }}
                 >
+            <fieldset className={styles.formFields} disabled={isSubmitting}>
+              <legend className={styles.srOnly}>Training plan details</legend>
             <section className={styles.section} id="starting-point" aria-labelledby="starting-point-title">
               <header className={styles.sectionHeading}>
                 <span className={styles.sectionNumber}>01</span>
@@ -363,6 +390,8 @@ export default function NewTrainingPlanPage() {
               </div>
             </section>
 
+            </fieldset>
+
             <div className={styles.submitArea}>
                 <button
                     className={styles.submitButton}
@@ -377,11 +406,72 @@ export default function NewTrainingPlanPage() {
                 {submitSuccess && <p role="status">{submitSuccess}</p>}
             </div>
 
+            {preview && (
+              <section
+                className={styles.preview}
+                aria-labelledby="planning-preview-title"
+              >
+                <p className={styles.kicker}>Your available time</p>
+                <h2 id="planning-preview-title">Room for the work ahead.</h2>
+
+                <dl className={styles.previewStats}>
+                  <div>
+                    <dt>Time until your goal</dt>
+                    <dd>
+                      {preview.planningWindow.fullWeeks} full weeks
+                      {" + "}
+                      {preview.planningWindow.extraDays} days
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Possible training dates</dt>
+                    <dd>{preview.availableTrainingDates.length}</dd>
+                  </div>
+                </dl>
+
+                <p className={styles.helper}>
+                  Goal date:{" "}
+                  <time dateTime={preview.planningWindow.targetDate}>
+                    {preview.planningWindow.targetDate}
+                  </time>
+                  . These are available slots, not assigned workouts.
+                </p>
+
+                {preview.availableTrainingDates.length === 0 ? (
+                  <p className={styles.helper}>
+                    No selected weekdays fall between tomorrow and your goal.
+                    Try changing your availability or goal date.
+                  </p>
+                ) : (
+                  <ul
+                    className={styles.dateList}
+                    aria-label="Available training dates"
+                    tabIndex={0}
+                  >
+                    {preview.availableTrainingDates.map((trainingDate) => (
+                      <li key={trainingDate.date}>
+                        <span>
+                          {weekdayOptions.find(
+                            (day) => day.value === trainingDate.weekday
+                          )?.label}
+                        </span>
+                        <time dateTime={trainingDate.date}>
+                          {trainingDate.date}
+                        </time>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
+
             <footer className={styles.formFooter}>
               <span className={styles.footerMark} aria-hidden="true">s.</span>
               <div><strong>A starting point, written by you.</strong><p>Check your setup first. Plan generation and saving come next.</p></div>
             </footer>
           </form>
+
+
         </div>
         <div className={styles.pageFooter}><span>Suru / Find your own rhythm.</span><span>One run at a time.</span></div>
       </div>

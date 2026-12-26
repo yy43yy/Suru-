@@ -1,6 +1,9 @@
 import { validateTrainingPlanInput } from "@/app/lib/training-plan-validation";
 import { getTrainingPlanWindow } from "@/app/lib/training-plan-window";
-import { getAvailableTrainingDates } from "@/app/lib/training-plan-dates";
+import { getAvailableTrainingDates } from "@/app/lib/training-plan-dates"
+
+
+;
 export async function POST(request: Request) {
   let body: unknown;
 
