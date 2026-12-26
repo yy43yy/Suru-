@@ -4,6 +4,10 @@ import { getAvailableTrainingDates } from "@/app/lib/training-plan-dates";
 import { buildTrainingPlanWeeks } from "@/app/lib/training-plan-weeks";
 import { selectPlannedRunningDates } from "@/app/lib/training-plan-schedule";
 import { createFirstWeekTarget } from "@/app/lib/training-plan-target";
+import {
+  buildFirstWeekWorkouts,
+  type PlannedWorkoutDraft,
+} from "@/app/lib/training-plan-workouts";
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -55,7 +59,29 @@ export async function POST(request: Request) {
     );
   }
 
-  const weeks = selectPlannedRunningDates(availableWeeks, result.data.goal,targetResult.data.runCount);
+  const weeks = selectPlannedRunningDates(
+    availableWeeks,
+    result.data.goal,
+    targetResult.data.runCount
+  );
+
+  let firstWeekWorkouts: PlannedWorkoutDraft[];
+
+  try {
+    firstWeekWorkouts = buildFirstWeekWorkouts(
+      targetResult.data,
+      weeks[0]
+    );
+  } catch (error) {
+    return Response.json(
+      {
+        error: error instanceof Error
+          ? error.message
+          : "Unable to build the first week's workouts.",
+      },
+      { status: 422 }
+    );
+  }
   
   return Response.json({
     input: result.data,
@@ -63,5 +89,6 @@ export async function POST(request: Request) {
     availableTrainingDates,
     weeks,
     firstWeekTarget: targetResult.data,
+    firstWeekWorkouts,
   });
 }

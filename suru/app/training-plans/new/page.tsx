@@ -13,6 +13,8 @@ import type { AvailableTrainingDate } from "@/app/lib/training-plan-dates";
 
 import type { PlannedTrainingWeek } from "@/app/lib/training-plan-schedule";
 import type { WeeklyTrainingTarget } from "@/app/lib/training-plan-target";
+import type { PlannedWorkoutDraft } from "@/app/lib/training-plan-workouts";
+import { summarizeWorkout } from "@/app/lib/workout-summary";
 
 //type that combines both planning window and available date
 
@@ -21,6 +23,7 @@ type TrainingPlanPreview = {
   availableTrainingDates: AvailableTrainingDate[];
   weeks: PlannedTrainingWeek[];
   firstWeekTarget: WeeklyTrainingTarget;
+  firstWeekWorkouts: PlannedWorkoutDraft[];
 };
 
 
@@ -192,10 +195,11 @@ export default function NewTrainingPlanPage() {
             availableTrainingDates: previewData.availableTrainingDates,
             weeks: previewData.weeks,
             firstWeekTarget: previewData.firstWeekTarget,
+            firstWeekWorkouts: previewData.firstWeekWorkouts,
           });
       
           setSubmitSuccess(
-                    "Your running dates are ready to preview. Workout details come next; nothing has been saved."
+                    "Week one's draft workouts are ready. Later weeks show running dates only; nothing has been saved."
           );
         } catch (error) {
           setSubmitError(
@@ -487,8 +491,8 @@ export default function NewTrainingPlanPage() {
                   <time dateTime={preview.planningWindow.targetDate}>
                     {preview.planningWindow.targetDate}
                   </time>
-                  . Planned dates are selected from your available slots.
-                  Workout type, distance and pace come next.
+                  . Week one includes draft easy-run distances.
+                  Later weeks show proposed running dates only.
                 </p>
                 <p className={styles.helper}>
                   Week one is a full Monday–Sunday week. The final week may be shorter.
@@ -544,8 +548,8 @@ export default function NewTrainingPlanPage() {
                       {preview.firstWeekTarget.explanation}
                     </p>
                     <p className={styles.helper}>
-                      This is a draft weekly budget. It has not been distributed
-                      into individual workouts yet.
+                      Draft workouts split this budget evenly. Pace targets and
+                      saving come later.
                     </p>
                   </div>
                 )}
@@ -570,6 +574,12 @@ export default function NewTrainingPlanPage() {
                       const planned = week.plannedDates.find(
                         (entry) => entry.date === trainingDate.date
                       );
+                      const workout = preview.firstWeekWorkouts.find(
+                        (entry) => entry.date === trainingDate.date
+                      );
+                      const distanceMeters = workout
+                        ? summarizeWorkout(workout.steps).distanceBasedMeters
+                        : null;
 
                       return (
                         <li
@@ -582,14 +592,24 @@ export default function NewTrainingPlanPage() {
                                 (day) => day.value === trainingDate.weekday
                               )?.label}
                               <span className={styles.dateStatus}>
-                                {planned ? "Planned run" : "Available"}
+                                {workout ? workout.name : planned ? "Planned run" : "Available"}
                               </span>
                             </span>
                             {planned?.isPreferredLongRunDay && (
                               <span className={styles.preferenceLabel}>Long-run preference</span>
                             )}
                           </span>
-                          <time dateTime={trainingDate.date}>{trainingDate.date}</time>
+                          <span className={styles.dateMetrics}>
+                            {distanceMeters !== null && (
+                              <strong className={styles.workoutDistance}>
+                                {(distanceMeters / 1000).toLocaleString("en-GB", {
+                                  maximumFractionDigits: 3,
+                                })}
+                                {" km"}
+                              </strong>
+                            )}
+                            <time dateTime={trainingDate.date}>{trainingDate.date}</time>
+                          </span>
                         </li>
                       );
                     })}
@@ -604,7 +624,7 @@ export default function NewTrainingPlanPage() {
 
             <footer className={styles.formFooter}>
               <span className={styles.footerMark} aria-hidden="true">s.</span>
-              <div><strong>A starting point, written by you.</strong><p>Preview your running dates first. Workout details and saving come next.</p></div>
+              <div><strong>A starting point, written by you.</strong><p>Preview your first week’s draft workouts. Nothing is saved yet.</p></div>
             </footer>
           </form>
 
