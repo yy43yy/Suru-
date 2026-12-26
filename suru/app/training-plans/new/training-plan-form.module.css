@@ -281,7 +281,7 @@
   outline-offset: 4px;
 }
 
-.dateList li {
+.dateList > li {
   display: flex;
   justify-content: space-between;
   gap: 16px;
@@ -340,7 +340,7 @@
   list-style: none;
 }
 
-.dateList li {
+.dateList > li {
   display: flex;
   justify-content: space-between;
   gap: 16px;
@@ -393,7 +393,7 @@
   overflow-wrap: anywhere;
 }
 
-.weekGroup[open] summary {
+.weekGroup[open] > summary {
   margin-bottom: 18px;
 }
 
@@ -413,7 +413,7 @@
   color: var(--muted);
 }
 
-.dateList li { align-items: center; }
+.dateList > li { align-items: center; }
 .dateList time { flex-shrink: 0; }
 .dateIdentity { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .dateWeekday { display: flex; align-items: baseline; flex-wrap: wrap; gap: 7px 10px; }
@@ -475,3 +475,48 @@
 .weekTarget[data-phase="build"] { border-left-color: var(--ink); }
 .weekTarget[data-phase="recovery"] { border-left-color: #38604a; }
 .weekTarget[data-phase="taper"] { border-left-color: #65526e; }
+
+.dateList > li[data-workout-type] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px 16px;
+}
+
+.dateStatus[data-workout-type="long_run"] { color: #38604a; }
+.dateStatus[data-workout-type="tempo"] { color: #65526e; }
+.dateStatus[data-workout-type="intervals"] { color: #934c27; }
+.dateStatus[data-workout-type="recovery"] { color: #526451; }
+.workoutSteps { grid-column: 1 / -1; min-width: 0; }
+.workoutSteps > summary { font-size: 10px; line-height: 1.7; color: var(--muted); }
+.workoutSteps[open] > summary { margin-bottom: 10px; }
+.workoutStepList { margin: 0; padding: 0; list-style: none; }
+.workoutStepList > li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 9px;
+  align-items: start;
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
+}
+.stepNumber { color: var(--muted); font: 9px/1.8 var(--mono); }
+.workoutStepList strong { display: block; font-size: 11px; font-weight: 500; line-height: 1.6; }
+.stepEffort { display: block; color: var(--muted); margin-top: 3px; font-size: 9px; line-height: 1.6; }
+.stepDistance { color: var(--ink); font: 10px/1.8 var(--mono); text-align: right; white-space: nowrap; }
+
+.paceGuide {
+  margin: 24px 0;
+  padding: 20px 16px;
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--ink);
+  background: #fffcf6;
+}
+.paceGuide[data-status="unavailable"] { border-top-color: var(--rust); }
+.paceGuide h3 { margin: 9px 0 15px; font: 400 25px/1.2 var(--serif); letter-spacing: -.5px; }
+.paceGuide > .helper:last-child { margin-bottom: 0; }
+.paceStats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr)); gap: 18px; margin: 20px 0; }
+.paceStats dt { color: var(--muted); font-size: 10px; }
+.paceStats dd { margin: 7px 0 0; font: 11px/1.8 var(--mono); }
+.workoutPace { color: var(--muted); font: 9px/1.7 var(--mono); white-space: nowrap; }
+.stepMetrics { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.stepPace { color: var(--muted); font: 9px/1.7 var(--mono); white-space: nowrap; }
+.workoutStepList strong { overflow-wrap: anywhere; }

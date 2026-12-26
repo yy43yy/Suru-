@@ -16,6 +16,8 @@ import type { WeeklyTrainingTarget } from "@/app/lib/training-plan-target";
 import type { PlannedWorkoutDraft } from "@/app/lib/training-plan-workouts";
 import { summarizeWorkout } from "@/app/lib/workout-summary";
 import { TRAINING_PLAN_POLICY } from "@/app/lib/training-plan-policy";
+import { formatPaceRange, type TrainingPaceGuidance } from "@/app/lib/training-plan-paces";
+import { formatDuration } from "@/app/workouts/workout-display";
 
 //type that combines both planning window and available date
 
@@ -25,7 +27,8 @@ type TrainingPlanPreview = {
   weeks: PlannedTrainingWeek[];
   weeklyTargets: WeeklyTrainingTarget[];
   firstWeekTarget: WeeklyTrainingTarget;
-  firstWeekWorkouts: PlannedWorkoutDraft[];
+  workouts: PlannedWorkoutDraft[];
+  paceGuidance: TrainingPaceGuidance;
 };
 
 
@@ -113,6 +116,9 @@ export default function NewTrainingPlanPage() {
   const dateLabel = targetDate
     ? `${targetDate.slice(8, 10)} / ${targetDate.slice(5, 7)} / ${targetDate.slice(0, 4)}`
     : "Your date to choose";
+  const workoutsByDate = new Map(
+    (preview?.workouts ?? []).map((workout) => [workout.date, workout])
+  );
 
 
 
@@ -198,11 +204,12 @@ export default function NewTrainingPlanPage() {
             weeks: previewData.weeks,
             weeklyTargets: previewData.weeklyTargets,
             firstWeekTarget: previewData.firstWeekTarget,
-            firstWeekWorkouts: previewData.firstWeekWorkouts,
+            workouts: previewData.workouts,
+            paceGuidance: previewData.paceGuidance,
           });
       
           setSubmitSuccess(
-                    "Weekly targets are ready, with draft workouts for week one. Nothing has been saved."
+                    "Your weekly targets and individual draft workouts are ready. Nothing has been saved."
           );
         } catch (error) {
           setSubmitError(
@@ -291,7 +298,7 @@ export default function NewTrainingPlanPage() {
                 </div>
               </div>
               <div className={styles.subheading}><h3>A couple of reference points</h3><span>Optional</span></div>
-              <p className={styles.helper}>Have a personal best? Add it here. Leave the time blank if you don’t have one, and the date blank if you’re unsure.</p>
+              <p className={styles.helper}>Have a personal best? Add it here. Leave the time blank if you don’t have one. Dates are optional for planning; a recent achievement date is needed for pace estimates.</p>
               <div className={styles.personalBests}>
                 <fieldset className={styles.pb}>
                   <legend><span>5</span> km personal best</legend>
@@ -495,12 +502,37 @@ export default function NewTrainingPlanPage() {
                     {preview.planningWindow.targetDate}
                   </time>
                   . Each week includes its phase, distance budget and selected running dates.
-                  Week one also includes individual easy-run distances.
+                  Every selected running date includes a draft workout with its own steps and distance.
                 </p>
                 <p className={styles.helper}>
                   Week one is a full Monday–Sunday week. The final week may be shorter.
                   Unselected slots stay available.
                 </p>
+                <aside className={styles.paceGuide} aria-labelledby="pace-guide-title" data-status={preview.paceGuidance.status}>
+                  <p className={styles.kicker}>PB-based pace guidance</p>
+                  <h3 id="pace-guide-title">
+                    {preview.paceGuidance.status === "estimated" ? "Estimated training ranges" : "Effort guidance for now"}
+                  </h3>
+                  {preview.paceGuidance.reference && (
+                    <p className={styles.helper}>
+                      Reference: {preview.paceGuidance.reference.distanceKm} km in{" "}
+                      {formatDuration(preview.paceGuidance.reference.timeSeconds)}
+                      {" · "}
+                      {preview.paceGuidance.reference.achievedOn ?? "Achievement date unknown"}
+                    </p>
+                  )}
+                  <p className={styles.helper}>{preview.paceGuidance.explanation}</p>
+                  {preview.paceGuidance.status === "estimated" && (
+                    <>
+                      <dl className={styles.paceStats}>
+                        <div><dt>Easy running</dt><dd>{formatPaceRange(preview.paceGuidance.ranges.easy)}</dd></div>
+                        <div><dt>Tempo efforts</dt><dd>{formatPaceRange(preview.paceGuidance.ranges.tempo)}</dd></div>
+                        <div><dt>Interval efforts</dt><dd>{formatPaceRange(preview.paceGuidance.ranges.interval)}</dd></div>
+                      </dl>
+                      <p className={styles.helper}>Open a session for its step-specific ranges. Warm-ups, cool-downs and recovery jogging use slower ranges. These prototype estimates use your PB, not your goal time.</p>
+                    </>
+                  )}
+                </aside>
                 <p className={styles.helper}>
                   Draft progression uses only your entered routine: build weeks add up to{" "}
                   {TRAINING_PLAN_POLICY.buildIncreaseFraction * 100}%, capped at{" "}
@@ -508,7 +540,14 @@ export default function NewTrainingPlanPage() {
                   Recovery weeks use {TRAINING_PLAN_POLICY.recoveryDistanceFraction * 100}% of the
                   preceding build level; taper weeks use {TRAINING_PLAN_POLICY.taperDistanceFraction * 100}%.
                   Running frequency stays stable.
+                  Eligible time-goal build weeks hold distance while considering one tempo or interval session.
                   These prototype rules are not validated safety limits or a finish-time prediction.
+                </p>
+                <p className={styles.helper}>
+                  Full foundation/build weeks can include a long run with at least{" "}
+                  {TRAINING_PLAN_POLICY.minimumRunsForLongRun} runs. Tempo and intervals are
+                  considered for time goals with at least {TRAINING_PLAN_POLICY.minimumRunsForQuality} runs,
+                  when the budget and session spacing fit. Pace ranges appear when an eligible PB is available.
                 </p>
 
                 {preview.weeks.length === 0 ? (
@@ -576,9 +615,9 @@ export default function NewTrainingPlanPage() {
                       {target.explanation}
                     </p>
                     <p className={styles.helper}>
-                      {isFirstWeek
-                        ? "Draft workouts split this budget evenly. Pace targets and saving come later."
-                        : "This is a draft weekly budget. Individual workout distances have not been generated for this week yet."}
+                      {target.runCount === 0
+                        ? "No workouts are generated for a week without selected running dates."
+                        : "Workout roles share this week's exact distance budget. Open a session for its steps, available pace ranges, and placement explanation. Nothing is saved yet."}
                     </p>
                   </div>
                 )}
@@ -603,9 +642,7 @@ export default function NewTrainingPlanPage() {
                       const planned = week.plannedDates.find(
                         (entry) => entry.date === trainingDate.date
                       );
-                      const workout = preview.firstWeekWorkouts.find(
-                        (entry) => entry.date === trainingDate.date
-                      );
+                      const workout = workoutsByDate.get(trainingDate.date);
                       const distanceMeters = workout
                         ? summarizeWorkout(workout.steps).distanceBasedMeters
                         : null;
@@ -614,13 +651,14 @@ export default function NewTrainingPlanPage() {
                         <li
                           key={trainingDate.date}
                           className={planned ? styles.plannedDate : styles.availableDate}
+                          data-workout-type={workout?.workoutType}
                         >
                           <span className={styles.dateIdentity}>
                             <span className={styles.dateWeekday}>
                               {weekdayOptions.find(
                                 (day) => day.value === trainingDate.weekday
                               )?.label}
-                              <span className={styles.dateStatus}>
+                              <span className={styles.dateStatus} data-workout-type={workout?.workoutType}>
                                 {workout ? workout.name : planned ? "Planned run" : "Available"}
                               </span>
                             </span>
@@ -637,8 +675,36 @@ export default function NewTrainingPlanPage() {
                                 {" km"}
                               </strong>
                             )}
+                            {workout?.steps.length === 1 && workout.steps[0].paceRange && (
+                              <span className={styles.workoutPace}>{formatPaceRange(workout.steps[0].paceRange)}</span>
+                            )}
                             <time dateTime={trainingDate.date}>{trainingDate.date}</time>
                           </span>
+                          {workout && (
+                            <details className={styles.workoutSteps}>
+                              <summary>View session · {workout.steps.length} {workout.steps.length === 1 ? "step" : "steps"}</summary>
+                              <p className={styles.helper}>{workout.explanation}</p>
+                              <ol className={styles.workoutStepList}>
+                                {workout.steps.map((step, index) => (
+                                  <li key={`${workout.date}-${index}`}>
+                                    <span className={styles.stepNumber} aria-hidden="true">{index + 1}</span>
+                                    <span>
+                                      <strong>{step.label}</strong>
+                                      <span className={styles.stepEffort}>{step.effort} effort</span>
+                                    </span>
+                                    <span className={styles.stepMetrics}>
+                                      <span className={styles.stepDistance}>
+                                        {(step.distanceMeters / 1000).toLocaleString("en-GB", { maximumFractionDigits: 3 })} km
+                                      </span>
+                                      <span className={styles.stepPace}>
+                                        {step.paceRange ? formatPaceRange(step.paceRange) : "Effort only"}
+                                      </span>
+                                    </span>
+                                  </li>
+                                ))}
+                              </ol>
+                            </details>
+                          )}
                         </li>
                       );
                     })}
@@ -654,7 +720,7 @@ export default function NewTrainingPlanPage() {
 
             <footer className={styles.formFooter}>
               <span className={styles.footerMark} aria-hidden="true">s.</span>
-              <div><strong>A starting point, written by you.</strong><p>Review your weekly targets and week one’s draft workouts. Nothing is saved yet.</p></div>
+              <div><strong>A starting point, written by you.</strong><p>Review your weekly targets and individual draft workouts. Nothing is saved yet.</p></div>
             </footer>
           </form>
 

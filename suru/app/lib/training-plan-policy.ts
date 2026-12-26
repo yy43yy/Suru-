@@ -1,7 +1,7 @@
 // Versioned prototype defaults, not validated individual training prescriptions.
 // See docs/training-plan-progression.md for the scope and source limitations.
 export const TRAINING_PLAN_POLICY = {
-  version: "distance-progression-v1",
+  version: "mixed-workout-drafts-v2",
   minimumFullWeeksForBuild: 4,
   buildIncreaseFraction: 0.05,
   maximumIncreaseOverBaseline: 0.2,
@@ -9,4 +9,19 @@ export const TRAINING_PLAN_POLICY = {
   recoveryDistanceFraction: 0.8,
   taperLookbackDays: 7,
   taperDistanceFraction: 0.5,
+  minimumRunsForLongRun: 2,
+  longRunWeight: 1.1,
+  minimumRunsForQuality: 3,
+  firstQualityWeek: 3,
+  minimumDaysBetweenDemandingRuns: 2,
+  minimumQualityWorkoutMeters: 3000,
+  minimumWarmupCooldownMeters: 1000,
+  tempoWorkFraction: 0.3,
+  minimumTempoWorkMeters: 1000,
+  maximumTempoWorkMeters: 3000,
+  intervalRepetitions: 4,
+  intervalWorkFraction: 0.25,
+  minimumIntervalEffortMeters: 200,
+  maximumIntervalEffortMeters: 400,
+  stepDistanceRoundingMeters: 50,
 } as const;

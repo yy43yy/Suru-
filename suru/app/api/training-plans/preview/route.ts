@@ -8,8 +8,9 @@ import {
 } from "@/app/lib/training-plan-schedule";
 import { buildWeeklyTrainingTargets } from "@/app/lib/training-plan-target";
 import { TRAINING_PLAN_POLICY } from "@/app/lib/training-plan-policy";
+import { applyWorkoutPaceTargets, getTrainingPaceGuidance } from "@/app/lib/training-plan-paces";
 import {
-  buildFirstWeekWorkouts,
+  buildTrainingPlanWorkouts,
   type PlannedWorkoutDraft,
 } from "@/app/lib/training-plan-workouts";
 
@@ -65,8 +66,9 @@ export async function POST(request: Request) {
 
   const weeklyTargets = targetsResult.data;
   const firstWeekTarget = weeklyTargets[0];
+  const paceGuidance = getTrainingPaceGuidance(result.data.profile, today);
   let weeks: PlannedTrainingWeek[];
-  let firstWeekWorkouts: PlannedWorkoutDraft[];
+  let workouts: PlannedWorkoutDraft[];
 
   try {
     weeks = selectPlannedRunningDates(
@@ -75,10 +77,11 @@ export async function POST(request: Request) {
       weeklyTargets
     );
 
-    firstWeekWorkouts = buildFirstWeekWorkouts(
-      firstWeekTarget,
-      weeks[0]
+    workouts = buildTrainingPlanWorkouts(
+      weeklyTargets,
+      weeks
     );
+    workouts = applyWorkoutPaceTargets(workouts, paceGuidance);
   } catch (error) {
     return Response.json(
       {
@@ -90,12 +93,19 @@ export async function POST(request: Request) {
     );
   }
   
+  // Retain the first-week response fields while clients adopt the full plan.
+  const firstWeekWorkouts = workouts.filter(
+    (workout) => workout.date >= firstWeekTarget.startDate && workout.date <= firstWeekTarget.endDate
+  );
+
   return Response.json({
     input: result.data,
     planningWindow,
     availableTrainingDates,
     weeks,
     weeklyTargets,
+    workouts,
+    paceGuidance,
     planningPolicyVersion: TRAINING_PLAN_POLICY.version,
     firstWeekTarget,
     firstWeekWorkouts,

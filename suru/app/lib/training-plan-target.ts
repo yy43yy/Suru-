@@ -16,6 +16,7 @@ export type WeeklyTrainingTarget = {
   startDate: string;
   endDate: string;
   phase: TrainingWeekPhase;
+  qualityWorkoutType: "tempo" | "intervals" | null;
   runCount: number;
   totalDistanceMeters: number;
   explanation: string;
@@ -108,6 +109,7 @@ type WeeklyTargetResult  =
       startDate: week.startDate,
       endDate: week.endDate,
       phase: "foundation",
+      qualityWorkoutType: null,
       runCount,
       totalDistanceMeters,
       explanation:
@@ -165,9 +167,12 @@ export function buildWeeklyTrainingTargets(
 
   let buildLevel = 1;
   let returningFromRecovery = false;
+  let buildWeekCount = 0;
+  let qualityWeekCount = 0;
 
   for (const [index, baseline] of baselines.entries()) {
     let phase: TrainingWeekPhase = "foundation";
+    let qualityWorkoutType: WeeklyTrainingTarget["qualityWorkoutType"] = null;
     let multiplier = 1;
     let reason = "Establish the starting budget from your reported routine.";
     const endMs = Date.parse(`${baseline.endDate}T00:00:00Z`);
@@ -189,9 +194,19 @@ export function buildWeeklyTrainingTargets(
       reason = `Recovery week: use ${TRAINING_PLAN_POLICY.recoveryDistanceFraction * 100}% of the preceding build-level budget while keeping the running frequency stable.`;
     } else if (index > 0) {
       phase = "build";
+      buildWeekCount++;
+      const considerQuality = goal.goalType === "time" &&
+        baseline.runCount >= TRAINING_PLAN_POLICY.minimumRunsForQuality &&
+        spanDays(baseline) === 7 &&
+        index + 1 >= TRAINING_PLAN_POLICY.firstQualityWeek &&
+        buildWeekCount % 2 === 0;
       if (returningFromRecovery) {
         returningFromRecovery = false;
         reason = "Return to the previous build-level budget after recovery, without adding another increase this week.";
+      } else if (considerQuality) {
+        qualityWorkoutType = qualityWeekCount % 2 === 0 ? "tempo" : "intervals";
+        qualityWeekCount++;
+        reason = `Hold the previous build-level distance while considering one ${qualityWorkoutType === "tempo" ? "tempo" : "interval"} session for your time goal. The workout builder will use easy running if the distance or spacing does not fit.`;
       } else {
         const nextLevel = Math.min(
           buildLevel * (1 + TRAINING_PLAN_POLICY.buildIncreaseFraction),
@@ -215,10 +230,11 @@ export function buildWeeklyTrainingTargets(
     const partialNote = spanDays(baseline) < 7
       ? " The budget is also reduced for this partial calendar week."
       : "";
-    const goalNote = ` This is distance-only preparation for your ${goalFocus}; pace and finish-time feasibility are not assessed yet.`;
+    const goalNote = ` This is the distance budget for your ${goalFocus}. PB-based pace guidance is estimated separately when available; finish-time feasibility is not assessed.`;
     targets.push({
       ...baseline,
       phase,
+      qualityWorkoutType,
       totalDistanceMeters,
       explanation: reason + partialNote + goalNote,
     });
