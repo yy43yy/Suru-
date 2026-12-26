@@ -12,6 +12,7 @@ import type { TrainingPlanWindow } from "@/app/lib/training-plan-window";
 import type { AvailableTrainingDate } from "@/app/lib/training-plan-dates";
 
 import type { PlannedTrainingWeek } from "@/app/lib/training-plan-schedule";
+import type { WeeklyTrainingTarget } from "@/app/lib/training-plan-target";
 
 //type that combines both planning window and available date
 
@@ -19,6 +20,7 @@ type TrainingPlanPreview = {
   planningWindow: TrainingPlanWindow;
   availableTrainingDates: AvailableTrainingDate[];
   weeks: PlannedTrainingWeek[];
+  firstWeekTarget: WeeklyTrainingTarget;
 };
 
 
@@ -189,6 +191,7 @@ export default function NewTrainingPlanPage() {
             planningWindow: previewData.planningWindow,
             availableTrainingDates: previewData.availableTrainingDates,
             weeks: previewData.weeks,
+            firstWeekTarget: previewData.firstWeekTarget,
           });
       
           setSubmitSuccess(
@@ -354,7 +357,7 @@ export default function NewTrainingPlanPage() {
               <div className={`${styles.field} ${styles.goalDate}`}>
                 <label htmlFor="targetDate">When’s the goal?</label>
                 <input id="targetDate" name="targetDate" type="date" required value={targetDate} onChange={(event) => setTargetDate(event.target.value)} aria-describedby="goal-date-help" />
-                <span className={styles.fieldHint} id="goal-date-help">Choose a future date to work towards.</span>
+                <span className={styles.fieldHint} id="goal-date-help">Plans start next Monday. Choose a goal date after the first full training week.</span>
               </div>
             </section>
             <section className={styles.section} id="your-week" aria-labelledby="your-week-title">
@@ -455,7 +458,7 @@ export default function NewTrainingPlanPage() {
 
                 <dl className={styles.previewStats}>
                   <div>
-                    <dt>Time until your goal</dt>
+                    <dt>Training window</dt>
                     <dd>
                       {preview.planningWindow.fullWeeks} full weeks
                       {" + "}
@@ -475,6 +478,11 @@ export default function NewTrainingPlanPage() {
                 </dl>
 
                 <p className={styles.helper}>
+                  Plan starts:{" "}
+                  <time dateTime={preview.planningWindow.startDate}>
+                    {preview.planningWindow.startDate}
+                  </time>
+                  {" · "}
                   Goal date:{" "}
                   <time dateTime={preview.planningWindow.targetDate}>
                     {preview.planningWindow.targetDate}
@@ -483,13 +491,13 @@ export default function NewTrainingPlanPage() {
                   Workout type, distance and pace come next.
                 </p>
                 <p className={styles.helper}>
-                  A shorter first or last week may contain fewer runs.
+                  Week one is a full Monday–Sunday week. The final week may be shorter.
                   Unselected slots stay available.
                 </p>
 
                 {preview.weeks.length === 0 ? (
   <p className={styles.helper}>
-    There are no training days between tomorrow and your goal.
+    There are no training days between the plan start and your goal.
     Try choosing a later goal date.
   </p>
 ) : (
@@ -509,6 +517,38 @@ export default function NewTrainingPlanPage() {
                     {week.plannedDates.length} planned / {week.availableDates.length} available
                 </span>
                 </summary>
+
+                {week.startDate === preview.firstWeekTarget.startDate && (
+                  <div className={styles.weekTarget}>
+                    <p className={styles.kicker}>Foundation · Starting target</p>
+
+                    <dl className={styles.previewStats}>
+                      <div>
+                        <dt>Distance budget</dt>
+                        <dd>
+                          {(
+                            preview.firstWeekTarget.totalDistanceMeters / 1000
+                          ).toLocaleString("en-GB", {
+                            maximumFractionDigits: 3,
+                          })}
+                          {" km"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Planned runs</dt>
+                        <dd>{preview.firstWeekTarget.runCount}</dd>
+                      </div>
+                    </dl>
+
+                    <p className={styles.helper}>
+                      {preview.firstWeekTarget.explanation}
+                    </p>
+                    <p className={styles.helper}>
+                      This is a draft weekly budget. It has not been distributed
+                      into individual workouts yet.
+                    </p>
+                  </div>
+                )}
 
                 {week.isPartialWeek && (
                   <p className={styles.helper}>

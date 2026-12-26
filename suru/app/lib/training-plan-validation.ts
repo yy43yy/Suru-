@@ -1,4 +1,5 @@
 import { isValidDate } from "./date-validation";
+import { getTrainingPlanWindow } from "./training-plan-window";
 import type {
     PersonalBest,
     RunnerProfileInput,
@@ -145,6 +146,15 @@ export function validateTrainingGoal(
     return {
       ok: false,
       error: "Target date must be a valid date after today.",
+    };
+  }
+
+  try {
+    getTrainingPlanWindow(today, targetDate);
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "Provide a valid planning window.",
     };
   }
 

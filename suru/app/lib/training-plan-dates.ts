@@ -28,14 +28,14 @@ export function getAvailableTrainingDates(
   const selectedDays = new Set(availableDays);
 
   const startMs = Date.parse(
-    `${planningWindow.referenceDate}T00:00:00Z`
+    `${planningWindow.startDate}T00:00:00Z`
   );
 
   const millisecondsPerDay = 24 * 60 * 60 * 1000;
 
   for (
-    let dayOffset = 1;
-    dayOffset < planningWindow.daysUntilGoal;
+    let dayOffset = 0;
+    dayOffset < planningWindow.trainingDays;
     dayOffset++
   ) {
     const currentDate = new Date(

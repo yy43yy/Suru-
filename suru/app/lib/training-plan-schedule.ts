@@ -79,16 +79,33 @@ function chooseDates(
 
 export function selectPlannedRunningDates(
   weeks: TrainingPlanWeek[],
-  goal: Pick<TrainingGoalInput, "trainingDaysPerWeek" | "preferredLongRunDay">
+  goal: Pick<
+    TrainingGoalInput,
+    "trainingDaysPerWeek" | "preferredLongRunDay"
+  >,
+  firstWeekRunCount?: number
 ): PlannedTrainingWeek[] {
   const { trainingDaysPerWeek, preferredLongRunDay } = goal;
   if (!Number.isInteger(trainingDaysPerWeek) || trainingDaysPerWeek < 1 || trainingDaysPerWeek > 7) {
     throw new Error("Training days per week must be a whole number from 1 to 7.");
   }
 
+  if (
+    firstWeekRunCount !== undefined &&
+    (
+      !Number.isInteger(firstWeekRunCount) ||
+      firstWeekRunCount < 0 ||
+      firstWeekRunCount > 7
+    )
+  ) {
+    throw new Error(
+      "First-week run count must be a whole number from 0 to 7."
+    );
+  }
+
   let previousRun: string | null = null;
 
-  return weeks.map((week) => {
+  return weeks.map((week, index) => {
     const daysInWeek = dayNumber(week.endDate) - dayNumber(week.startDate) + 1;
     if (!Number.isInteger(daysInWeek) || daysInWeek < 1 || daysInWeek > 7 || week.availableDates.length > 7) {
       throw new Error("Provide valid training weeks with at most seven available dates.");
@@ -96,8 +113,32 @@ export function selectPlannedRunningDates(
 
     // Scheduling policy: partial calendar weeks get a proportional cap, rounded up.
     // This chooses dates only; workout load and goal feasibility are separate steps.
-    const runLimit = Math.ceil(trainingDaysPerWeek * daysInWeek / 7);
-    const candidates = [...week.availableDates].sort((a, b) => a.date.localeCompare(b.date));
+    const defaultRunLimit = Math.ceil(
+      trainingDaysPerWeek * daysInWeek / 7
+    );
+    
+    const runLimit =
+      index === 0
+        ? firstWeekRunCount ?? defaultRunLimit
+        : defaultRunLimit;
+    
+    const candidates = [...week.availableDates].sort((a, b) =>
+      a.date.localeCompare(b.date)
+    );
+    
+    if (
+      index === 0 &&
+      firstWeekRunCount !== undefined &&
+      (
+        firstWeekRunCount > defaultRunLimit ||
+        firstWeekRunCount > candidates.length
+      )
+    ) {
+      throw new Error(
+        "First-week target exceeds the weekly limit or available dates."
+      );
+    }
+    
     const count = Math.min(runLimit, candidates.length);
     const selected = count === 0 ? [] : chooseDates(
       candidates, count, preferredLongRunDay, previousRun, trainingDaysPerWeek

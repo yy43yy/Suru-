@@ -3,6 +3,7 @@ import { getTrainingPlanWindow } from "@/app/lib/training-plan-window";
 import { getAvailableTrainingDates } from "@/app/lib/training-plan-dates";
 import { buildTrainingPlanWeeks } from "@/app/lib/training-plan-weeks";
 import { selectPlannedRunningDates } from "@/app/lib/training-plan-schedule";
+import { createFirstWeekTarget } from "@/app/lib/training-plan-target";
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -41,12 +42,26 @@ export async function POST(request: Request) {
     availableTrainingDates
   );
 
-  const weeks = selectPlannedRunningDates(availableWeeks, result.data.goal);
+  const targetResult = createFirstWeekTarget(
+    result.data.profile,
+    result.data.goal,
+    availableWeeks[0]
+  );
+  
+  if (!targetResult.ok) {
+    return Response.json(
+      { error: targetResult.error },
+      { status: 422 }
+    );
+  }
+
+  const weeks = selectPlannedRunningDates(availableWeeks, result.data.goal,targetResult.data.runCount);
   
   return Response.json({
     input: result.data,
     planningWindow,
     availableTrainingDates,
     weeks,
+    firstWeekTarget: targetResult.data,
   });
 }

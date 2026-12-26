@@ -6,8 +6,10 @@ import { isValidDate } from "./date-validation";
 
 export type TrainingPlanWindow = {
   referenceDate: string;
+  startDate: string;
   targetDate: string;
   daysUntilGoal: number;
+  trainingDays: number;
   fullWeeks: number;
   extraDays: number;
 };
@@ -30,11 +32,33 @@ export function getTrainingPlanWindow(
   const millisecondsPerDay = 24 * 60 * 60 * 1000;
   const daysUntilGoal = (targetMs - todayMs) / millisecondsPerDay;
 
+  // Always the following Monday: when today is Monday, start seven days later.
+  const daysToMonday = (8 - new Date(todayMs).getUTCDay()) % 7 || 7;
+  const startMs = todayMs + daysToMonday * millisecondsPerDay;
+  const startDate = new Date(startMs).toISOString().slice(0, 10);
+  const earliestGoalDate = new Date(
+    startMs + 7 * millisecondsPerDay
+  ).toISOString().slice(0, 10);
+
+  if (!isValidDate(startDate) || !isValidDate(earliestGoalDate)) {
+    throw new Error("Not enough supported calendar dates for a full first week.");
+  }
+
+  // The goal date stays separate, so it must follow a full Monday–Sunday week.
+  const trainingDays = (targetMs - startMs) / millisecondsPerDay;
+  if (trainingDays < 7) {
+    throw new Error(
+      `Plans start on ${startDate}. Choose a goal date on or after ${earliestGoalDate} to allow a full first week.`
+    );
+  }
+
   return {
     referenceDate: today,
+    startDate,
     targetDate,
     daysUntilGoal,
-    fullWeeks: Math.floor(daysUntilGoal / 7),
-    extraDays: daysUntilGoal % 7,
+    trainingDays,
+    fullWeeks: Math.floor(trainingDays / 7),
+    extraDays: trainingDays % 7,
   };
 }

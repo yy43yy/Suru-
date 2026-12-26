@@ -423,3 +423,18 @@
 
 /* A week contains at most seven slots; keep them visible without nested scrolling. */
 .weekGroup .dateList { max-height: none; overflow: visible; }
+
+.weekTarget {
+  margin: 18px 0;
+  padding: 20px 16px;
+  border-left: 3px solid var(--rust);
+  background: #f3ede2;
+}
+
+.weekTarget > .kicker {
+  margin: 0 0 18px;
+}
+
+.weekTarget .helper:last-child {
+  margin-bottom: 0;
+}
