@@ -11,12 +11,14 @@ import styles from "./training-plan-form.module.css";
 import type { TrainingPlanWindow } from "@/app/lib/training-plan-window";
 import type { AvailableTrainingDate } from "@/app/lib/training-plan-dates";
 
+import type { TrainingPlanWeek } from "@/app/lib/training-plan-weeks";
 
 //type that combines both planning window and available date
 
 type TrainingPlanPreview = {
   planningWindow: TrainingPlanWindow;
   availableTrainingDates: AvailableTrainingDate[];
+  weeks: TrainingPlanWeek[];
 };
 
 
@@ -179,10 +181,11 @@ export default function NewTrainingPlanPage() {
 
           const previewData = data as TrainingPlanPreview;
 
-            setPreview({
+          setPreview({
             planningWindow: previewData.planningWindow,
             availableTrainingDates: previewData.availableTrainingDates,
-            });
+            weeks: previewData.weeks,
+          });
       
           setSubmitSuccess(
             "Your profile and goal passed validation. Plan generation comes next; nothing has been saved."
@@ -437,31 +440,58 @@ export default function NewTrainingPlanPage() {
                   . These are available slots, not assigned workouts.
                 </p>
 
-                {preview.availableTrainingDates.length === 0 ? (
-                  <p className={styles.helper}>
-                    No selected weekdays fall between tomorrow and your goal.
-                    Try changing your availability or goal date.
-                  </p>
+                {preview.weeks.length === 0 ? (
+  <p className={styles.helper}>
+    There are no training days between tomorrow and your goal.
+    Try choosing a later goal date.
+  </p>
+) : (
+  <div className={styles.weekGroups}>
+    {preview.weeks.map((week) => (
+            <details
+                key={week.startDate}
+                className={styles.weekGroup}
+                open={week.weekNumber === 1}
+            >
+                <summary>
+                <strong>Week {week.weekNumber}</strong>
+
+                <span className={styles.weekRange}>
+                    {week.startDate} → {week.endDate}
+                    {" · "}
+                    {week.availableDates.length} available slots
+                </span>
+                </summary>
+
+                {week.availableDates.length === 0 ? (
+                <p className={styles.helper}>
+                    No available training dates in this week.
+                </p>
                 ) : (
-                  <ul
+                <ul
                     className={styles.dateList}
-                    aria-label="Available training dates"
+                    aria-label={`Available dates for week ${week.weekNumber}`}
                     tabIndex={0}
-                  >
-                    {preview.availableTrainingDates.map((trainingDate) => (
-                      <li key={trainingDate.date}>
+                >
+                    {week.availableDates.map((trainingDate) => (
+                    <li key={trainingDate.date}>
                         <span>
-                          {weekdayOptions.find(
+                        {weekdayOptions.find(
                             (day) => day.value === trainingDate.weekday
-                          )?.label}
+                        )?.label}
                         </span>
+
                         <time dateTime={trainingDate.date}>
-                          {trainingDate.date}
+                        {trainingDate.date}
                         </time>
-                      </li>
+                    </li>
                     ))}
-                  </ul>
+                </ul>
                 )}
+            </details>
+            ))}
+        </div>
+        )}
               </section>
             )}
 

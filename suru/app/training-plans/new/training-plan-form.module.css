@@ -353,3 +353,46 @@
   color: var(--muted);
   font: 11px var(--mono);
 }
+
+.weekGroups {
+  display: grid;
+  gap: 12px;
+}
+
+.weekGroup {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--rule);
+  background: #fffcf6;
+}
+
+.weekGroup summary {
+  cursor: pointer;
+  color: var(--ink);
+}
+
+.weekGroup summary::marker {
+  color: var(--rust);
+}
+
+.weekGroup summary:focus-visible {
+  outline: 2px solid var(--rust);
+  outline-offset: 4px;
+}
+
+.weekGroup summary strong {
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.weekRange {
+  display: block;
+  margin-top: 8px;
+  color: var(--muted);
+  font: 10px/1.8 var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.weekGroup[open] summary {
+  margin-bottom: 18px;
+}
