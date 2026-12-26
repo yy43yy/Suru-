@@ -1,0 +1,57 @@
+.page { max-width: 1060px; margin: 0 auto; padding: 40px 30px 70px; color: #263547; }
+.hero { padding: 28px 0 38px; border-bottom: 1px solid #d9d3c7; margin-bottom: 30px; }
+.eyebrow { font: 10px/1.7 var(--font-geist-mono), monospace; color: #a1452c; letter-spacing: 1.3px; text-transform: uppercase; }
+.hero h1 { margin: 18px 0; font: 400 clamp(38px, 6vw, 68px)/1.08 Georgia, serif; letter-spacing: -2px; overflow-wrap: anywhere; }
+.hero h1 em { font-weight: 400; color: #a1452c; }
+.hero > p:not(.eyebrow) { max-width: 650px; font-size: 14px; line-height: 1.8; color: #66695f; }
+.primary, .secondary { display: inline-flex; align-items: center; justify-content: center; gap: 22px; min-height: 43px; padding: 12px 17px; font-size: 12px; border: 1px solid #a1452c; border-radius: 2px; }
+.primary { color: #fffaf0; background: #a1452c; }
+.secondary { color: #263547; border-color: #c9c4b8; }
+.primary:hover { background: #853923; }
+.back { font-size: 12px; color: #66695f; }
+.heading { display: flex; justify-content: space-between; align-items: baseline; gap: 15px; margin: 34px 0 22px; }
+.heading h2 { font: 400 32px Georgia, serif; margin: 0; }
+.heading > span { font: 10px var(--font-geist-mono), monospace; color: #66695f; }
+.planList { display: grid; gap: 18px; }
+.planCard { padding: 25px; background: #fffcf6; border: 1px solid #d9d3c7; border-left: 3px solid #a1452c; }
+.planCard:hover { border-color: #a1452c; }
+.planCard h3 { display: flex; justify-content: space-between; gap: 20px; margin: 17px 0 13px; font: 400 28px Georgia, serif; overflow-wrap: anywhere; }
+.planCard p { font-size: 12px; color: #66695f; }
+.facts { display: flex; gap: 12px 24px; flex-wrap: wrap; margin: 18px 0 0; font: 11px/1.6 var(--font-geist-mono), monospace; }
+.notice { padding: 22px; background: #eeeadf; border-left: 3px solid #a1452c; font-size: 12px; line-height: 1.9; margin: 25px 0; }
+.notice h3 { font: 400 27px Georgia, serif; margin-top: 0; }
+.notice p:first-child { margin-top: 0; }
+.notice p:last-child { margin-bottom: 0; }
+.weeks { display: grid; gap: 16px; }
+.week { background: #fffcf6; border: 1px solid #d9d3c7; padding: 22px; min-width: 0; }
+.week > summary { cursor: pointer; }
+.week > summary > strong { font: 400 24px Georgia, serif; }
+.badge { display: inline-block; margin-left: 15px; font: 9px var(--font-geist-mono), monospace; text-transform: uppercase; color: #a1452c; }
+.weekMeta { display: block; font-size: 11px; line-height: 1.8; margin: 10px 0 0; color: #66695f; }
+.explanation { color: #66695f; font-size: 11px; line-height: 1.9; overflow-wrap: anywhere; }
+.week > .explanation { margin: 20px 0; }
+.workout { padding: 23px 0; border-top: 1px solid #d9d3c7; }
+.workout:last-child { padding-bottom: 0; }
+.workoutHeading { display: flex; align-items: center; justify-content: space-between; gap: 15px; }
+.workoutHeading time { font: 10px/1.7 var(--font-geist-mono), monospace; color: #66695f; }
+.workoutHeading h3 { font: 400 24px Georgia, serif; margin: 8px 0; }
+.workoutHeading > strong { font: 400 22px Georgia, serif; white-space: nowrap; }
+.steps { margin: 16px 0; font-size: 12px; }
+.steps > summary { cursor: pointer; color: #a1452c; }
+.steps ol { list-style: none; padding: 0; margin: 16px 0; }
+.steps li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; padding: 12px 0; border-top: 1px solid #e3ded3; font-size: 12px; }
+.steps li > span:last-child { text-align: right; }
+.steps strong { font-weight: 500; overflow-wrap: anywhere; }
+.steps small { display: block; color: #66695f; font-size: 10px; line-height: 1.7; margin-top: 5px; }
+.actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
+.page :is(a, button, summary):focus-visible { outline: 2px solid #a1452c; outline-offset: 4px; }
+@media (max-width: 540px) {
+  .page { padding: 24px 20px 50px; }
+  .hero { padding-top: 20px; }
+  .hero h1 { font-size: 43px; letter-spacing: -1.5px; }
+  .week, .planCard { padding: 18px 15px; }
+  .workoutHeading > strong { font-size: 19px; }
+  .workoutHeading { flex-wrap: wrap; }
+  .actions { flex-direction: column; }
+  .steps li { gap: 12px; }
+}

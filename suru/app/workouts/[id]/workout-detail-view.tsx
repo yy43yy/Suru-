@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatPaceRange } from "@/app/lib/training-plan-paces";
 import type { Workout } from "./workout-details";
 import { formatDistance, formatDuration, formatPace, formatSavedDate, workoutTypes } from "../workout-display";
 import styles from "./workout-detail-page.module.css";
@@ -36,6 +37,7 @@ function stepTarget(step: Workout["steps"][number]): string {
 export default function WorkoutDetailView({ workout }: { workout: Workout }) {
   const type = workoutTypes.find(type => type.value === workout.workoutType);
   const { summary } = workout;
+  const checkinHref = `/checkin?workoutId=${workout.id}${workout.scheduledDate ? `&date=${workout.scheduledDate}` : ""}`;
 
   return (
     <article className={styles.detail} data-type={workout.workoutType}>
@@ -53,9 +55,11 @@ export default function WorkoutDetailView({ workout }: { workout: Workout }) {
             <strong>{type?.code ?? "WK"}</strong>
           </div>
         </div>
-        <div className={styles.heroBottom}><span>PERSONAL WORKOUT TEMPLATE</span><span>{String(workout.steps.length).padStart(2, "0")} {workout.steps.length === 1 ? "STEP" : "STEPS"}{workout.createdAt && <> <span aria-hidden="true">/</span> SAVED {formatSavedDate(workout.createdAt).toUpperCase()}</>}</span></div>
+        <div className={styles.heroBottom}><span>{workout.planName ? `FROM ${workout.planName}` : "PERSONAL WORKOUT TEMPLATE"}</span><span>{String(workout.steps.length).padStart(2, "0")} {workout.steps.length === 1 ? "STEP" : "STEPS"}{workout.createdAt && <> <span aria-hidden="true">/</span> SAVED {formatSavedDate(workout.createdAt).toUpperCase()}</>}</span></div>
       </header>
 
+      {workout.planId && <p className={styles.summaryNote}><Link href={`/training-plans/${workout.planId}`}>← Back to {workout.planName}</Link></p>}
+      {workout.explanation && <p className={styles.summaryNote}>{workout.explanation}</p>}
       <section className={styles.overview} aria-labelledby="workout-overview-heading">
         <div className={styles.sectionHeading}><div><p className={styles.sectionIndex}>01 / THE OVERVIEW</p><h2 id="workout-overview-heading">Know the session<span>.</span></h2></div><span className={styles.smallLabel}>ALL REPETITIONS INCLUDED</span></div>
         <dl className={styles.totals}>
@@ -79,9 +83,10 @@ export default function WorkoutDetailView({ workout }: { workout: Workout }) {
                     <div className={styles.stepBody}>
                       <div className={styles.stepHeading}><span className={styles.stepLabel}>STEP {String(index + 1).padStart(2, "0")} / RUN</span><span className={styles.repeatBadge}>{step.repetitions > 1 ? `REPEAT ${step.repetitions} TIMES` : "ONE EFFORT"}</span></div>
                       <h3>{stepTarget(step)}<span> run</span></h3>
+                      {step.label && <p className={styles.targetNote}>{step.label}{step.effort ? ` · ${step.effort} effort` : ""}</p>}
                       <p className={styles.targetNote}>{step.repetitions > 1 ? "Target for each repetition" : "Running target for this step"}</p>
                       <dl className={styles.stepMetrics}>
-                        <div><dt>Target pace</dt><dd>{step.targetPaceSecondsPerKm !== null ? formatPace(step.targetPaceSecondsPerKm) : "Not specified"}</dd></div>
+                        <div><dt>Target pace</dt><dd>{step.paceRange ? formatPaceRange(step.paceRange) : step.targetPaceSecondsPerKm !== null ? formatPace(step.targetPaceSecondsPerKm) : "Not specified"}</dd></div>
                         {step.repetitions > 1 && <div><dt>Recovery between repetitions</dt><dd>{step.recoverySeconds !== null ? formatDuration(step.recoverySeconds) : "Not specified"}</dd></div>}
                       </dl>
                       {step.restAfterSeconds !== null && <div className={styles.rest}><span aria-hidden="true">↳</span><p><strong>Then rest {formatDuration(step.restAfterSeconds)}</strong><span>{step.repetitions > 1 ? `Once, after all ${step.repetitions} repetitions` : "Once, after this step"}</span></p></div>}
@@ -94,7 +99,7 @@ export default function WorkoutDetailView({ workout }: { workout: Workout }) {
           </div>
           <aside className={styles.sidebar} aria-label="Session navigation">
             <div className={styles.sessionMap}><p className={styles.mapLabel}>YOUR SESSION MAP</p><ol>{workout.steps.map((step, index) => <li key={step.id}><a href={`#step-${step.id}`}><span>{String(index + 1).padStart(2, "0")}</span><div><strong>{step.repetitions > 1 ? `${step.repetitions} × ` : ""}{stepTarget(step)}</strong><small>{step.repetitions > 1 ? "Repeated efforts" : "Single effort"}</small></div><span aria-hidden="true">↗</span></a></li>)}</ol><p className={styles.mapNote}>Recovery is between repetitions. Rest after a step happens once.</p></div>
-            <div className={styles.checkinPrompt}><span className={styles.sectionIndex}>BEFORE YOU HEAD OUT</span><h3>How are you feeling?</h3><p>Check in with your body and review the run you have in mind.</p><Link href="/checkin">Open daily check-in <Arrow /></Link></div>
+            <div className={styles.checkinPrompt}><span className={styles.sectionIndex}>BEFORE YOU HEAD OUT</span><h3>How are you feeling?</h3><p>Check in with your body and review the run you have in mind.</p><Link href={checkinHref}>Choose for daily check-in <Arrow /></Link></div>
           </aside>
         </div>
       </section>

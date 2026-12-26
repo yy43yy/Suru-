@@ -13,6 +13,7 @@ export default function HeaderNav() {
         { href: "/calendar", label: "Calendar" },
         { href: "/checkin", label: "Daily check-in" },
         { href: "/workouts", label: "Workouts" },
+        { href: "/training-plans", label: "Plans" },
         { href: "/chat", label: "Chat" },
       ].map(({ href, label }) => (
         <Link

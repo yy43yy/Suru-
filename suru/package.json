@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "db:migrate:plans": "node scripts/migrate-training-plans.mjs",
     "test:form": "node --test tests/workout-form.test.mjs",
     "test:assessment": "node --test tests/workout-assessment.test.mjs",
     "test:summary": "node --test tests/workout-summary.test.mjs",

@@ -1,7 +1,7 @@
 import { neon } from "@neondatabase/serverless";
-import { Catamaran } from "next/font/google";
 import { connection } from "next/server";
 import { randomUUID } from "node:crypto";
+import { isUuid } from "@/app/lib/training-plan-store";
 
 
 // THIS CONTAINS DETAILED WORKOUT
@@ -115,54 +115,50 @@ function validateWorkout(body: unknown): string | null {
     return null;
   }
 
-export async function GET() {
+export async function GET(request?: Request) {
   await connection();
-
-  const databaseUrl = process.env.DATABASE_URL;
-
-  if (!databaseUrl) {
-    return Response.json(
-      { error: "Database is not configured." },
-      { status: 500 }
-    );
+  const url = new URL(request?.url ?? "http://localhost/api/workouts");
+  const source = url.searchParams.get("planId");
+  const selectedId = url.searchParams.get("selectedId");
+  if ((source !== null && source !== "manual" && !isUuid(source)) || (selectedId !== null && !isUuid(selectedId))) {
+    return Response.json({ error: "Provide valid workout and plan IDs." }, { status: 400 });
   }
-
+  if (!process.env.DATABASE_URL) return Response.json({ error: "Database is not configured." }, { status: 500 });
   try {
-    const sql = neon(databaseUrl);
-
+    const sql = neon(process.env.DATABASE_URL);
+    let planId = source && source !== "manual" ? source : null;
+    if (source === null && selectedId) {
+      const selected = await sql`SELECT pw.plan_id FROM workouts w
+        LEFT JOIN planned_workouts p ON p.workout_id = w.id
+        LEFT JOIN training_plan_weeks pw ON pw.id = p.plan_week_id WHERE w.id = ${selectedId}::uuid`;
+      if (!selected.length) return Response.json({ error: "Selected workout not found." }, { status: 404 });
+      planId = selected[0]?.plan_id ?? null;
+    }
+    const plans = planId ? await sql`SELECT id, name FROM training_plans WHERE id = ${planId}::uuid` : [];
+    if (planId && !plans.length) return Response.json({ error: "Saved plan not found." }, { status: 404 });
     const rows = await sql`
-      SELECT
-        workouts.id,
-        workouts.name,
-        workouts.workout_type,
-        workouts.created_at,
-        COUNT(workout_steps.id) AS step_count
-      FROM workouts
-      LEFT JOIN workout_steps
-        ON workout_steps.workout_id = workouts.id
-      GROUP BY workouts.id
-      ORDER BY workouts.created_at DESC, workouts.id DESC
-      LIMIT 100
+      SELECT w.id, w.name, w.workout_type, w.origin, w.created_at, COUNT(s.id) AS step_count,
+        p.scheduled_date::text, tp.id AS plan_id, tp.name AS plan_name
+      FROM workouts w LEFT JOIN workout_steps s ON s.workout_id = w.id
+      LEFT JOIN planned_workouts p ON p.workout_id = w.id
+      LEFT JOIN training_plan_weeks pw ON pw.id = p.plan_week_id
+      LEFT JOIN training_plans tp ON tp.id = pw.plan_id
+      WHERE ((${planId}::uuid IS NULL AND w.origin = 'manual') OR tp.id = ${planId}::uuid OR w.id = ${selectedId}::uuid)
+      GROUP BY w.id, p.id, tp.id
+      ORDER BY CASE WHEN w.id = ${selectedId}::uuid THEN 0 ELSE 1 END,
+        p.scheduled_date ASC NULLS LAST, w.created_at DESC, w.id DESC
+      LIMIT ${planId === null ? (selectedId ? 101 : 100) : null}
     `;
-
     return Response.json({
+      plan: plans[0] ?? null,
       workouts: rows.map((row) => ({
-        id: row.id,
-        name: row.name,
-        workoutType: row.workout_type,
-        stepCount: Number(row.step_count),
-        createdAt: row.created_at,
+        id: row.id, name: row.name, workoutType: row.workout_type, origin: row.origin,
+        stepCount: Number(row.step_count), createdAt: row.created_at,
+        scheduledDate: row.scheduled_date, planId: row.plan_id, planName: row.plan_name,
       })),
     });
-  } catch {
-    return Response.json(
-      { error: "Unable to load workouts." },
-      { status: 500 }
-    );
-  }
+  } catch { return Response.json({ error: "Unable to load workouts." }, { status: 500 }); }
 }
-
-
 
 export async function POST(request: Request) {
 

@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect,useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { isValidDate } from "../lib/date-validation";
 import Link from "next/link";
 import WorkoutDetails from "../workouts/[id]/workout-details";
 import type { WorkoutAssessment } from "../lib/workout-assessment";
@@ -27,6 +29,8 @@ type Checkin = CheckinReadings & {
 type WorkoutOption = {
     id:string;
     name:string;
+    scheduledDate?: string | null;
+    planName?: string | null;
 }
 
 const assessmentTitles: Record<WorkoutAssessment["decision"], string> = {
@@ -58,10 +62,24 @@ function optionalNumber(value: string): number | null {
 }
 
 export default function CheckinPage() {
+  return <Suspense fallback={<p>Loading daily check-in…</p>}><CheckinRoute /></Suspense>;
+}
+
+function CheckinRoute() {
+  const search = useSearchParams();
+  const candidate = search.get("workoutId") ?? "";
+  const requestedWorkoutId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(candidate) ? candidate : "";
+  const date = search.get("date");
+  const requestedDate = isValidDate(date) ? date : "";
+  return <CheckinForm key={`${requestedDate}:${requestedWorkoutId}`} requestedWorkoutId={requestedWorkoutId} requestedDate={requestedDate} />;
+}
+
+function CheckinForm({ requestedWorkoutId, requestedDate }: { requestedWorkoutId: string; requestedDate: string }) {
 
     const [message, setMessage] = useState("");
     const [isSaving, setIsSaving] = useState(false);
-    const [date, setDate] = useState("");
+    const [date, setDate] = useState(requestedDate);
+    const pendingRequestedWorkout = useRef(requestedWorkoutId);
 
     const [existingCheckin, setExistingCheckin] = useState<Checkin | null>(null);
     const [isLoading, setIsLoading] = useState(false);
@@ -76,7 +94,11 @@ export default function CheckinPage() {
     // This is for the workout selection in the check in page
 
     const [workouts, setWorkouts] = useState<WorkoutOption[]>([]);
-    const [selectedWorkoutId, setSelectedWorkoutId] = useState("");
+    const [selectedWorkoutId, setSelectedWorkoutId] = useState(requestedWorkoutId);
+    const [workoutSource, setWorkoutSource] = useState("auto");
+    const [planOptions, setPlanOptions] = useState<{ id: string; name: string }[]>([]);
+    const [plansError, setPlansError] = useState("");
+    const [planReload, setPlanReload] = useState(0);
     const [isLoadingWorkouts, setIsLoadingWorkouts] = useState(true);
     const [workoutsError, setWorkoutsError] = useState("");
     
@@ -189,7 +211,9 @@ export default function CheckinPage() {
                     setEnergy(checkin?.energy ?? "");
                     setFatigue(checkin?.fatigue ?? "");
                     setSoreness(checkin?.soreness ?? "");
-                    setSelectedWorkoutId(checkin?.workoutId ?? "");
+                    setSelectedWorkoutId(pendingRequestedWorkout.current || checkin?.workoutId || "");
+                    pendingRequestedWorkout.current = "";
+                    setWorkoutSource("auto");
                   }
             }catch(error){
                 if(actice){
@@ -215,43 +239,43 @@ export default function CheckinPage() {
 
 
     useEffect(() => {
-        let active = true;
+      const controller = new AbortController();
+      async function loadPlans() {
+        setPlansError("");
+        try {
+          const response = await fetch("/api/training-plans", { signal: controller.signal });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error ?? "Unable to load saved plans.");
+          if (!controller.signal.aborted) setPlanOptions((previous) => [
+            ...data.plans,
+            ...previous.filter((entry) => !data.plans.some((plan: { id: string }) => plan.id === entry.id)),
+          ]);
+        } catch (error) { if (!controller.signal.aborted) setPlansError(error instanceof Error ? error.message : "Unable to load saved plans."); }
+      }
+      loadPlans(); return () => controller.abort();
+    }, [planReload]);
 
-        async function loadWorkouts(){
-
-            try{
-                const response = await fetch("/api/workouts");
-                const data = await response.json();
-                
-                if(!response.ok){
-                    throw new Error(data.error ?? "Unable to load workouts.");
-                }
-
-                if(active){
-                    setWorkouts(data.workouts);
-                }
-            }catch(error){
-                if(active){
-                    setWorkoutsError(
-                        error instanceof Error
-                          ? error.message
-                          : "Unable to load workouts."
-                    );
-                }
-            }finally{
-                if(active){
-                    setIsLoadingWorkouts(false);
-                }
-            }
-        }
-
-        loadWorkouts();
-        return () => {
-            active = false;
-        };
-    },[])
-
-
+    useEffect(() => {
+      const controller = new AbortController();
+      async function loadWorkouts() {
+        setIsLoadingWorkouts(true); setWorkoutsError("");
+        const query = new URLSearchParams();
+        if (workoutSource !== "auto") query.set("planId", workoutSource);
+        if (selectedWorkoutId) query.set("selectedId", selectedWorkoutId);
+        try {
+          const response = await fetch(`/api/workouts?${query}`, { signal: controller.signal });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error ?? "Unable to load workouts.");
+          if (!controller.signal.aborted) {
+            setWorkouts(data.workouts);
+            if (data.plan) setPlanOptions((previous) => previous.some((plan) => plan.id === data.plan.id) ? previous : [data.plan, ...previous]);
+            if (workoutSource === "auto") setWorkoutSource(data.plan?.id ?? "manual");
+          }
+        } catch (error) { if (!controller.signal.aborted) setWorkoutsError(error instanceof Error ? error.message : "Unable to load workouts."); }
+        finally { if (!controller.signal.aborted) setIsLoadingWorkouts(false); }
+      }
+      loadWorkouts(); return () => controller.abort();
+    }, [workoutSource, selectedWorkoutId]);
 
 // Detect unsaved changes 
 // in the event of we need to update unsaved changes 
@@ -302,6 +326,7 @@ const hasUnsavedChanges =
                 value={date}
                 onChange={(event) => {
                   setDate(event.target.value);
+                  setWorkoutSource("auto");
                   setExistingCheckin(null);
                   setSelectedWorkoutId("");
                   setMessage("");
@@ -500,6 +525,17 @@ const hasUnsavedChanges =
               </div>
 
               <div className={styles.workoutField}>
+                <label htmlFor="workoutSource">Choose from</label>
+                <select id="workoutSource" value={workoutSource === "auto" ? "manual" : workoutSource} disabled={isSaving || isLoading} onChange={(event) => {
+                  setWorkoutSource(event.target.value); setSelectedWorkoutId(""); setWorkouts([]); setIsLoadingWorkouts(true);
+                }}>
+                  <option value="manual">My workout library</option>
+                  {planOptions.map((plan) => <option key={plan.id} value={plan.id}>{plan.name}</option>)}
+                </select>
+                <p><Link href="/training-plans">Browse saved plans →</Link></p>
+                {plansError && <p role="alert">{plansError} <button type="button" onClick={() => setPlanReload((value) => value + 1)}>Retry plans</button></p>}
+              </div>
+              <div className={styles.workoutField}>
                 <label htmlFor="selectedWorkout">Intended workout</label>
                 <select
                   id="selectedWorkout"
@@ -511,7 +547,7 @@ const hasUnsavedChanges =
                     {isLoadingWorkouts ? "Loading workouts..." : "Choose a workout"}
                   </option>
                   {workouts.map((workout) => (
-                    <option key={workout.id} value={workout.id}>{workout.name}</option>
+                    <option key={workout.id} value={workout.id}>{workout.scheduledDate ? `${workout.scheduledDate} · ${workout.name}` : workout.name}</option>
                   ))}
                 </select>
               </div>

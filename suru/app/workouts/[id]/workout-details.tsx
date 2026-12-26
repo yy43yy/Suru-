@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { WorkoutSummary } from "@/app/lib/workout-summary";
 import styles from "./workout-details.module.css";
 import { formatDuration, formatPace } from "../workout-display";
+import { formatPaceRange, type PaceRange } from "@/app/lib/training-plan-paces";
 import WorkoutDetailView, { WorkoutDetailLoading, WorkoutDetailError } from "./workout-detail-view";
 
 export type Workout = {
@@ -13,6 +14,11 @@ export type Workout = {
     steps: WorkoutStep[];
     summary: WorkoutSummary;
     createdAt?: string;
+    origin?: string;
+    explanation?: string | null;
+    planId?: string | null;
+    planName?: string | null;
+    scheduledDate?: string | null;
 };
 
 type WorkoutStep = {
@@ -24,6 +30,10 @@ type WorkoutStep = {
     repetitions: number;
     recoverySeconds: number | null;
     restAfterSeconds: number | null;
+    label?: string | null;
+    role?: string | null;
+    effort?: string | null;
+    paceRange?: PaceRange | null;
   };
 
 
@@ -154,6 +164,7 @@ export default function WorkoutDetails({ id, variant = "compact" }: { id: string
             <ol>
                 {workout.steps.map((step) => (
                     <li key={step.id}>
+                    {step.label && <p><strong>{step.label}</strong>{step.effort ? ` · ${step.effort} effort` : ""}</p>}
                     <p>
                         Run{" "}
                         {step.durationSeconds !== null
@@ -163,7 +174,7 @@ export default function WorkoutDetails({ id, variant = "compact" }: { id: string
 
                     {step.targetPaceSecondsPerKm !== null && (
                         <p>
-                        Target pace: {formatPace(step.targetPaceSecondsPerKm)}
+                        Target pace: {step.paceRange ? formatPaceRange(step.paceRange) : formatPace(step.targetPaceSecondsPerKm)}
                         </p>
                     )}
 

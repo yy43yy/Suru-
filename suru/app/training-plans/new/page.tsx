@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
+import type { GeneratedTrainingPlan } from "@/app/lib/training-plan-generator";
 import type {
   PersonalBest,
   TrainingPlanInput,
@@ -8,28 +10,15 @@ import type {
 } from "@/app/lib/training-plan-input";
 import styles from "./training-plan-form.module.css";
 
-import type { TrainingPlanWindow } from "@/app/lib/training-plan-window";
-import type { AvailableTrainingDate } from "@/app/lib/training-plan-dates";
 
-import type { PlannedTrainingWeek } from "@/app/lib/training-plan-schedule";
-import type { WeeklyTrainingTarget } from "@/app/lib/training-plan-target";
-import type { PlannedWorkoutDraft } from "@/app/lib/training-plan-workouts";
 import { summarizeWorkout } from "@/app/lib/workout-summary";
 import { TRAINING_PLAN_POLICY } from "@/app/lib/training-plan-policy";
-import { formatPaceRange, type TrainingPaceGuidance } from "@/app/lib/training-plan-paces";
+import { formatPaceRange } from "@/app/lib/training-plan-paces";
 import { formatDuration } from "@/app/workouts/workout-display";
 
 //type that combines both planning window and available date
 
-type TrainingPlanPreview = {
-  planningWindow: TrainingPlanWindow;
-  availableTrainingDates: AvailableTrainingDate[];
-  weeks: PlannedTrainingWeek[];
-  weeklyTargets: WeeklyTrainingTarget[];
-  firstWeekTarget: WeeklyTrainingTarget;
-  workouts: PlannedWorkoutDraft[];
-  paceGuidance: TrainingPaceGuidance;
-};
+type TrainingPlanPreview = GeneratedTrainingPlan & { previewFingerprint: string };
 
 
 
@@ -96,6 +85,13 @@ export default function NewTrainingPlanPage() {
     const [submitSuccess, setSubmitSuccess] = useState("");
 
     const [preview, setPreview] = useState<TrainingPlanPreview | null>(null);
+    const [planName, setPlanName] = useState("");
+    const [isSavingPlan, setIsSavingPlan] = useState(false);
+    const [saveError, setSaveError] = useState("");
+    const [savedPlan, setSavedPlan] = useState<{ id: string; name: string } | null>(null);
+    const creationKey = useRef("");
+    const saveInFlight = useRef(false);
+
 
 
     function handleWeekdayChange(day: Weekday, checked: boolean) {
@@ -126,7 +122,7 @@ export default function NewTrainingPlanPage() {
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
       
-        if (isSubmitting) return;
+        if (isSubmitting || saveInFlight.current) return;
       
         setSubmitError("");
         setSubmitSuccess("");
@@ -198,15 +194,11 @@ export default function NewTrainingPlanPage() {
 
           const previewData = data as TrainingPlanPreview;
 
-          setPreview({
-            planningWindow: previewData.planningWindow,
-            availableTrainingDates: previewData.availableTrainingDates,
-            weeks: previewData.weeks,
-            weeklyTargets: previewData.weeklyTargets,
-            firstWeekTarget: previewData.firstWeekTarget,
-            workouts: previewData.workouts,
-            paceGuidance: previewData.paceGuidance,
-          });
+          setPreview(previewData);
+          setPlanName(`5 km plan · ${previewData.planningWindow.targetDate}`);
+          creationKey.current = crypto.randomUUID();
+          setSaveError("");
+          setSavedPlan(null);
       
           setSubmitSuccess(
                     "Your weekly targets and individual draft workouts are ready. Nothing has been saved."
@@ -225,11 +217,39 @@ export default function NewTrainingPlanPage() {
 
 
 
+  async function handleSavePlan(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!preview || saveInFlight.current || savedPlan) return;
+    saveInFlight.current = true;
+    setIsSavingPlan(true);
+    setSaveError("");
+    try {
+      const response = await fetch("/api/training-plans", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: planName.trim(), creationKey: creationKey.current,
+          referenceDate: preview.planningWindow.referenceDate,
+          previewFingerprint: preview.previewFingerprint, input: preview.input,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Unable to save the plan.");
+      setSavedPlan(data.plan);
+      setSubmitSuccess("Plan saved. Its workouts are ready to choose from your saved plans or daily check-in.");
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Unable to save the plan. Please retry.");
+    } finally {
+      saveInFlight.current = false;
+      setIsSavingPlan(false);
+    }
+  }
+
   return (
     <main className={styles.page}>
       <div className={styles.shell}>
         <div className={styles.masthead}>
-          <span>Suru running journal</span><span>Training plan / Setup</span>
+          <span>Suru running journal</span><Link href="/training-plans">Your saved plans ↗</Link>
         </div>
         <div className={styles.layout}>
           <aside className={styles.intro} aria-label="Training plan overview">
@@ -262,6 +282,7 @@ export default function NewTrainingPlanPage() {
           </aside>
           
           
+          <div className={styles.formColumn}>
           <form
                 className={styles.form}
                 onSubmit={handleSubmit}
@@ -269,9 +290,11 @@ export default function NewTrainingPlanPage() {
                     setSubmitError("");
                     setSubmitSuccess("");
                     setPreview(null);
+                    setSavedPlan(null);
+                    setSaveError("");
                 }}
                 >
-            <fieldset className={styles.formFields} disabled={isSubmitting}>
+            <fieldset className={styles.formFields} disabled={isSubmitting || isSavingPlan}>
               <legend className={styles.srOnly}>Training plan details</legend>
             <section className={styles.section} id="starting-point" aria-labelledby="starting-point-title">
               <header className={styles.sectionHeading}>
@@ -452,9 +475,9 @@ export default function NewTrainingPlanPage() {
                 <button
                     className={styles.submitButton}
                     type="submit"
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || isSavingPlan}
                 >
-                    {isSubmitting ? "Checking your inputs…" : "Check my setup"}
+                    {isSubmitting ? "Checking your inputs…" : "Generate plan preview"}
                 </button>
 
                 {submitError && <p role="alert">{submitError}</p>}
@@ -720,9 +743,31 @@ export default function NewTrainingPlanPage() {
 
             <footer className={styles.formFooter}>
               <span className={styles.footerMark} aria-hidden="true">s.</span>
-              <div><strong>A starting point, written by you.</strong><p>Review your weekly targets and individual draft workouts. Nothing is saved yet.</p></div>
+              <div><strong>A starting point, written by you.</strong><p>{savedPlan ? "Your plan and workouts are saved. Open your saved plan to choose a session." : "Review your weekly targets and individual draft workouts, then save your plan below."}</p></div>
             </footer>
           </form>
+          {preview && (
+            <form className={styles.savePanel} onSubmit={handleSavePlan} aria-busy={isSavingPlan}>
+              <p className={styles.kicker}>Keep your next chapter</p>
+              <h2>Save this plan.</h2>
+              <p className={styles.helper}>Save the plan, its weekly targets and every workout together. You can choose a saved session in daily check-in whenever you need it.</p>
+              <div className={styles.field}>
+                <label htmlFor="planName">Plan name</label>
+                <input id="planName" name="planName" value={planName} maxLength={100} required disabled={isSavingPlan || Boolean(savedPlan)} onChange={(event) => { setPlanName(event.target.value); setSaveError(""); }} />
+              </div>
+              {saveError && <p className={styles.saveError} role="alert">{saveError}</p>}
+              {savedPlan ? (
+                <div className={styles.saveActions}>
+                  <p role="status">“{savedPlan.name}” is saved with all its workouts.</p>
+                  <Link className={styles.savedPlanLink} href={`/training-plans/${savedPlan.id}`}>Open saved plan ↗</Link>
+                  <Link href="/training-plans">All saved plans</Link>
+                </div>
+              ) : (
+                <button className={styles.submitButton} type="submit" disabled={isSavingPlan || !planName.trim()}>{isSavingPlan ? "Saving plan and workouts…" : "Save plan and workouts"}</button>
+              )}
+            </form>
+          )}
+          </div>
 
 
         </div>

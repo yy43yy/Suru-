@@ -46,6 +46,9 @@ export function getTrainingPlanWindow(
 
   // The goal date stays separate, so it must follow a full Monday–Sunday week.
   const trainingDays = (targetMs - startMs) / millisecondsPerDay;
+  if (trainingDays > 364) {
+    throw new Error("This version supports plans up to 52 training weeks. Choose an earlier goal date.");
+  }
   if (trainingDays < 7) {
     throw new Error(
       `Plans start on ${startDate}. Choose a goal date on or after ${earliestGoalDate} to allow a full first week.`

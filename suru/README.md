@@ -1,5 +1,12 @@
 # Suru — Training log milestone
 
+Saved training plans are now available under **Plans**. Generate a preview,
+name it, and choose **Save plan and workouts** to persist the whole plan. Saved
+sessions can be reopened and selected in Daily check-in. See
+[saved-plan storage and flow](docs/saved-training-plans.md) for the current
+schema, migration command and endpoints. The older milestone notes below
+describe the original training-log foundation.
+
 Suru's long-term goal is to help runners choose training that fits their body
 condition and recent training. This restarted version establishes the foundation:
 recording runs through a backend API, storing them in PostgreSQL, and calculating

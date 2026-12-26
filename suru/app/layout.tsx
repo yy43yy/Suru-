@@ -41,6 +41,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 <Link href="/calendar">Calendar</Link>
                 <Link href="/checkin">Daily check-in</Link>
                 <Link href="/workouts">Workouts</Link>
+                <Link href="/training-plans">Plans</Link>
                 <Link href="/chat">Chat</Link>
               </>}>
                 <HeaderNav />

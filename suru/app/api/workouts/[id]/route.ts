@@ -31,9 +31,12 @@ export async function GET(
     const sql = neon(databaseUrl);
 
     const workouts = await sql`
-      SELECT id, name, workout_type, created_at
-      FROM workouts
-      WHERE id = ${id}::uuid
+      SELECT w.id, w.name, w.workout_type, w.created_at, w.origin, w.explanation,
+        p.scheduled_date::text, tp.id AS plan_id, tp.name AS plan_name
+      FROM workouts w LEFT JOIN planned_workouts p ON p.workout_id = w.id
+      LEFT JOIN training_plan_weeks pw ON pw.id = p.plan_week_id
+      LEFT JOIN training_plans tp ON tp.id = pw.plan_id
+      WHERE w.id = ${id}::uuid
     `;
 
     const workout = workouts[0];
@@ -55,6 +58,7 @@ export async function GET(
         repetitions,
         recovery_seconds,
         rest_after_seconds
+        , label, step_role, effort, pace_fast_seconds_per_km, pace_slow_seconds_per_km
       FROM workout_steps
       WHERE workout_id = ${id}::uuid
       ORDER BY position ASC
@@ -69,6 +73,13 @@ export async function GET(
       repetitions: step.repetitions,
       recoverySeconds: step.recovery_seconds,
       restAfterSeconds: step.rest_after_seconds,
+      label: step.label,
+      role: step.step_role,
+      effort: step.effort,
+      paceRange: step.pace_fast_seconds_per_km === null ? null : {
+        fastSecondsPerKm: step.pace_fast_seconds_per_km,
+        slowSecondsPerKm: step.pace_slow_seconds_per_km,
+      },
     }));
     
     const summary = summarizeWorkout(workoutSteps);
@@ -79,6 +90,11 @@ export async function GET(
         name: workout.name,
         workoutType: workout.workout_type,
         createdAt: workout.created_at,
+        origin: workout.origin,
+        explanation: workout.explanation,
+        planId: workout.plan_id,
+        planName: workout.plan_name,
+        scheduledDate: workout.scheduled_date,
         steps: workoutSteps,
         summary: summary,
         },
