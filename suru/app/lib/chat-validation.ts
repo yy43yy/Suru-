@@ -1,9 +1,5 @@
 import { isValidDate } from "./date-validation";
-
-type HistoryMessage = {
-  role: "user" | "assistant";
-  content: string;
-};
+import { CHAT_LIMITS, type HistoryMessage } from "./chat-conversation";
 
 type ChatValidation =
   | {
@@ -31,19 +27,19 @@ export function validateChatRequest(body: unknown): ChatValidation {
 
   const message = body.message.trim();
 
-  if (message.length === 0 || message.length > 500) {
+  if (message.length === 0 || message.length > CHAT_LIMITS.messageCharacters) {
     return {
       ok: false,
-      error: "Message must be between 1 and 500 characters.",
+      error: `Message must be between 1 and ${CHAT_LIMITS.messageCharacters} characters.`,
     };
   }
 
   const rawHistory = "history" in body ? body.history : [];
 
-  if (!Array.isArray(rawHistory) || rawHistory.length > 4) {
+  if (!Array.isArray(rawHistory) || rawHistory.length > CHAT_LIMITS.historyMessages) {
     return {
       ok: false,
-      error: "History must contain at most four messages.",
+      error: `History must contain at most ${CHAT_LIMITS.historyMessages} messages.`,
     };
   }
 
@@ -59,11 +55,11 @@ export function validateChatRequest(body: unknown): ChatValidation {
       !("content" in item) ||
       typeof item.content !== "string" ||
       item.content.trim().length === 0 ||
-      item.content.length > 1000
+      item.content.length > CHAT_LIMITS.historyMessageCharacters
     ) {
       return {
         ok: false,
-        error: "Each history message needs a valid role and 1–1000 characters.",
+        error: `Each history message needs a user or assistant role and 1–${CHAT_LIMITS.historyMessageCharacters} characters.`,
       };
     }
 
@@ -71,6 +67,10 @@ export function validateChatRequest(body: unknown): ChatValidation {
       role: item.role,
       content: item.content.trim(),
     });
+  }
+
+  if (history.reduce((total, item) => total + item.content.length, 0) > CHAT_LIMITS.historyCharacters) {
+    return { ok: false, error: "Conversation history is too long. Start a new conversation." };
   }
 
   const date = "date" in body ? body.date : null;

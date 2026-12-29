@@ -114,7 +114,7 @@ for (const [hrvStatus, easyDecision, intervalsDecision] of [
       assert.deepEqual(payload.context.assessment, created.assessment);
       assert.equal(payload.context.plannedWorkout.workoutType, workoutType);
       assert.equal(options.input[0].content, "Should I do my planned workout?");
-      assert.equal(options.max_output_tokens, 80);
+      assert.equal(options.max_output_tokens, 700);
       assert.deepEqual(options.reasoning, { effort: "none" });
       assert.equal(options.store, false);
       assert.match(options.instructions, /missing status is unknown, not balanced/);
@@ -159,12 +159,16 @@ for (const [soreness, decision] of [["pain", "rest"], ["none", "workout_required
   });
 }
 
-test("a missing check-in returns before calling the AI", async () => {
+test("a missing check-in still allows conversation with explicit missing context", async () => {
   const db = database({ exists: false });
   const summary = await read("daily-summary", db);
   assert.equal(summary.assessment.decision, "checkin_required");
   const { data, calls } = await chat(db);
   assert.equal(data.checkin, null);
-  assert.match(data.reply, /complete your check-in/i);
-  assert.equal(calls.length, 0);
+  assert.equal(data.reply, "Test reply.");
+  assert.equal(calls.length, 1);
+  const context = JSON.parse(calls[0].input.at(-1).content).context;
+  assert.equal(context.checkin, null);
+  assert.equal(context.plannedWorkout, null);
+  assert.equal(context.assessment, null);
 });

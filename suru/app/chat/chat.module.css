@@ -13,6 +13,10 @@
 .avatar { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: #e9efdf; color: #507044; font-size: 23px; font-weight: 650; letter-spacing: -2px; padding-right: 3px; }
 .chatHeader h2 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
 .chatHeader p { margin: 0; color: #7c8871; font-size: 11px; }
+.newChat { margin-left: auto; flex-shrink: 0; min-height: 36px; padding: 8px 11px; border: 1px solid #dce4d1; border-radius: 8px; background: transparent; color: #52703d; font-size: 11px; }
+.newChat:disabled { opacity: .45; }
+.newChat:hover:enabled { background: #eef3e5; }
+.suggestions { display: grid; gap: 8px; max-width: 100%; }
 .conversation { display: flex; flex-direction: column; gap: 18px; height: 390px; overflow-y: auto; overscroll-behavior: contain; padding: 28px 24px; scrollbar-width: thin; scrollbar-color: #cdd8c0 transparent; }
 .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; text-align: center; padding: 12px; }
 .emptyIcon { display: grid; place-items: center; width: 46px; height: 46px; margin-bottom: 18px; border: 1px solid #dce5cf; border-radius: 50%; color: #78945d; font-size: 26px; }
@@ -50,7 +54,7 @@
   .intro { margin-bottom: 22px; }
   .dateBar { padding: 16px; gap: 12px; }
   .dateBar input { width: 145px; flex-shrink: 0; font-size: 13px; }
-  .chatHeader { padding: 16px; }
+  .chatHeader { padding: 16px; flex-wrap: wrap; }
   .conversation { height: 350px; padding: 20px 16px; }
   .message { max-width: 92%; }
   .empty { padding: 8px 0; }

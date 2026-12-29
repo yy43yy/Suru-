@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import styles from "./chat.module.css";
 import type { WorkoutAssessment } from "../lib/workout-assessment";
+import { CHAT_LIMITS, recentChatHistory } from "../lib/chat-conversation";
 
 type ChatMessage = {
   id: string;
@@ -12,8 +13,8 @@ type ChatMessage = {
 };
 
 const assessmentLabels: Record<WorkoutAssessment["decision"], string> = {
-  checkin_required: "Complete your check-in",
-  workout_required: "Choose a workout",
+  checkin_required: "No saved check-in for this day",
+  workout_required: "No saved workout selected",
   keep: "No adjustment suggested",
   adjust: "Consider adjusting your workout",
   rest: "Pause your planned run",
@@ -51,10 +52,16 @@ export default function ChatPage() {
     setAssessment(null);
   }
 
+  function startNewChat() {
+    if (requestRef.current) return;
+    changeDate(date);
+    inputRef.current?.focus();
+  }
+
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = message.trim();
-    if (!date || !text || text.length > 500 || requestRef.current) return;
+    if (!date || !text || text.length > CHAT_LIMITS.messageCharacters || requestRef.current) return;
 
     const controller = new AbortController();
     requestRef.current = controller;
@@ -73,10 +80,7 @@ export default function ChatPage() {
         body: JSON.stringify({
           date,
           message: text,
-          history: messages.slice(-4).map((item) => ({
-            role: item.role,
-            content: item.content,
-          })),
+          history: recentChatHistory(messages),
         }),
         signal: controller.signal,
       });
@@ -145,25 +149,36 @@ export default function ChatPage() {
             {assessmentLabels[assessment.decision]}
           </h2>
 
-          <p>{assessment.explanation}</p>
+          <p>{assessment.decision === "checkin_required"
+            ? "You can still chat and explore a workout. A saved check-in adds your daily condition to the conversation."
+            : assessment.decision === "workout_required"
+            ? "Ask Suru to help build a session. Choose a saved workout in check-in when you want it assessed."
+            : assessment.explanation}</p>
         </section>
       )}
       <section className={styles.chat} aria-label="Chat with Suru">
         <div className={styles.chatHeader}>
           <span className={styles.avatar} aria-hidden="true">s.</span>
           <div><h2>Suru assistant</h2><p>A space to talk through your run</p></div>
+          <button className={styles.newChat} type="button" onClick={startNewChat} disabled={isSending || messages.length === 0}>New chat</button>
         </div>
 
         <div className={styles.conversation} ref={conversationRef} role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions text" tabIndex={0}>
           {messages.length === 0 ? (
             <div className={styles.empty}>
               <span className={styles.emptyIcon} aria-hidden="true">↗</span>
-              <h3>Start with how you feel.</h3>
-              <p>{date ? "What would you like to talk through today?" : "Choose a check-in date above, then ask a question about your run."}</p>
-              <button type="button" className={styles.suggestion} disabled={!date} onClick={() => {
-                setMessage("What should I consider before my run today?");
-                inputRef.current?.focus();
-              }}>What should I consider before my run? <span aria-hidden="true">↗</span></button>
+              <h3>Let’s find your next run.</h3>
+              <p>{date ? "Ask for a workout, talk through your plan, or tell me how you feel. We can work it out together." : "Choose a date above, then start a conversation. You can chat before saving a check-in."}</p>
+              <div className={styles.suggestions}>
+                {[
+                  "Can you help me choose a workout?",
+                  "I have 30 minutes and want an easy run. I usually run three times a week.",
+                  "Can we talk through my planned workout?",
+                ].map((suggestion, index) => <button key={suggestion} type="button" className={styles.suggestion} disabled={!date} onClick={() => {
+                  setMessage(suggestion);
+                  inputRef.current?.focus();
+                }}>{["Help me choose a workout", "Build a 30-minute easy run", "Talk through my planned workout"][index]} <span aria-hidden="true">↗</span></button>)}
+              </div>
             </div>
           ) : messages.map(item => (
             <div key={item.id} className={`${styles.message} ${item.role === "user" ? styles.user : styles.assistant}`}>
@@ -174,7 +189,7 @@ export default function ChatPage() {
           {isSending && <p className={styles.thinking} role="status">Suru is thinking…</p>}
         </div>
 
-        {needsCheckin && <div className={styles.checkinLink}><Link href="/checkin">Go to daily check-in <span aria-hidden="true">↗</span></Link></div>}
+        {needsCheckin && <div className={styles.checkinLink}><Link href={`/checkin?date=${encodeURIComponent(date)}`}>Add a check-in for more context <span aria-hidden="true">↗</span></Link></div>}
 
         <form className={styles.composer} onSubmit={sendMessage} aria-busy={isSending}>
         <label htmlFor="chat-message">Your message</label>
@@ -184,7 +199,7 @@ export default function ChatPage() {
           placeholder={date ? "Ask something about your run…" : "Choose a date to start chatting…"}
           value={message}
           onChange={(event) => setMessage(event.target.value)}
-          maxLength={500}
+          maxLength={CHAT_LIMITS.messageCharacters}
           rows={3}
           disabled={!date || isSending}
           required
@@ -192,7 +207,7 @@ export default function ChatPage() {
         />
 
           <div className={styles.composerFooter}>
-            <p id="chat-count">{message.length}/500 characters</p>
+            <p id="chat-count">{message.length}/{CHAT_LIMITS.messageCharacters} characters</p>
             <button type="submit" className={styles.send} disabled={!date || !message.trim() || isSending}>
               {isSending ? "Sending…" : "Send message"}<span aria-hidden="true">↑</span>
             </button>
@@ -200,7 +215,7 @@ export default function ChatPage() {
           {error && <p className={styles.error} role="alert">{error} Your message is ready to resend.</p>}
         </form>
       </section>
-      <p className={styles.note}>Suru remembers the last few messages. This chat clears when you change the date or refresh.</p>
+      <p className={styles.note}>Suru uses recent conversation and the selected day’s saved data. Workout suggestions aren’t saved automatically. Chat clears when you change the date, refresh, or start a new chat.</p>
     </main>
   );
 }
